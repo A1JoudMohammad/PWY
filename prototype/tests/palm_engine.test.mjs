@@ -1,3 +1,5 @@
+globalThis.location = { protocol: "file:" };   // lets the engine honour its test hook
+globalThis.__palmTexMock = () => ({ t: Array(144).fill(0.5), q: 5 });
 import { features, assess, createCollector, distance, scoreOf, matches, NEED_FRAMES } from "../public/palmScan.js";
 import assert from "node:assert/strict";
 

@@ -15,6 +15,7 @@ const MODEL = "https://storage.googleapis.com/mediapipe-models/face_landmarker/f
 export const MATCH_MAX = 0.03;      // mean relative difference allowed between two scans (uncalibrated)
 export const TEMPLATE_VERSION = 1;
 export const matches = dist => dist <= MATCH_MAX;
+export const compare = (a, b) => { const d = distance(a, b); return { ok: matches(d), score: scoreOf(d), text: `Match ${scoreOf(d)}%` }; };
 export const TEXT = { name: "face", lift: "Got it. Look away for a moment", again: "Look at the camera again to confirm", saved: "Face saved ✅" };
 
 const local = () => typeof location !== "undefined" && (location.protocol === "file:" || ["localhost", "127.0.0.1"].includes(location.hostname));

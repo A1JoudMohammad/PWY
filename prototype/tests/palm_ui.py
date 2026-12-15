@@ -30,6 +30,11 @@ MOCK = r"""
       return { x: r.x + s.noise*gauss(), y: r.y*curl + s.noise*gauss(), z: r.z + s.noise*gauss() }; });
     return { landmarks: [lm], worldLandmarks: [wl], handednesses: [[{ categoryName: "Right" }]] };
   }, close() {} };
+  // stand-in for the palm-line reader: each person has their own fixed pattern, plus a little noise each frame
+  const pat = name => { let z = name === "alice" ? 5 : 99; const r = () => (z = (z * 1664525 + 1013904223) % 4294967296) / 4294967296; return Array.from({ length: 144 }, () => r() * r() * 2); };
+  const PAT = { alice: pat("alice"), bob: pat("bob") };
+  window.__palmTexMock = () => { const s = window.__scene; if (s.mode === "dim") return { t: PAT.alice, q: 0.4 };
+    return { t: PAT[s.lines || s.person].map(v => Math.max(0, v + 0.05 * gauss())), q: 6 }; };
 })();
 """
 FAKECAM = ["--no-sandbox", "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--autoplay-policy=no-user-gesture-required"]
@@ -56,7 +61,7 @@ with sync_playwright() as p:
     pg.wait_for_selector("#palmscan[data-state]", timeout=5000)
     scene(pg, mode="none"); pg.wait_for_function("document.querySelector('#phint').textContent.includes('Show your palm')", timeout=15000)
     ok("asks for a palm when no hand is visible", True, hint(pg)); pg.screenshot(path=OUT + "01_none.png")
-    for mode, word in [("far", "closer"), ("edge", "whole hand"), ("curl", "Open your hand"), ("shake", "Hold still")]:
+    for mode, word in [("far", "closer"), ("edge", "whole hand"), ("curl", "Open your hand"), ("shake", "Hold still"), ("dim", "better light")]:
         scene(pg, mode=mode); pg.wait_for_function("w => document.querySelector('#phint').textContent.includes(w)", arg=word, timeout=8000)
         ok(f"coaching for '{mode}'", True, hint(pg)); 
         if mode == "curl": pg.screenshot(path=OUT + "02_open.png")
@@ -66,15 +71,24 @@ with sync_playwright() as p:
     scene(pg, mode="none"); pg.wait_for_function("document.querySelector('#phint').textContent.includes('again to confirm')", timeout=8000); ok("after lifting, asks to confirm", True)
     scene(pg, mode="good", person="bob")   # a different hand on the confirm scan
     pg.wait_for_function("document.querySelector('#phint').textContent.includes('try again')", timeout=20000)
-    ok("a different hand is rejected on confirm", "Match" in pg.inner_text("#pnote"), pg.inner_text("#pnote")); pg.screenshot(path=OUT + "04_mismatch.png")
+    ok("a different hand is rejected on confirm", "Shape" in pg.inner_text("#pnote"), pg.inner_text("#pnote")); pg.screenshot(path=OUT + "04_mismatch.png")
     ok("Continue is still locked after a mismatch", pg.is_disabled("#next"))
+    ok("the rejection shows both scores", "Shape" in pg.inner_text("#pnote") and "Lines" in pg.inner_text("#pnote"), pg.inner_text("#pnote"))
+    # same hand SHAPE but different palm LINES must also be rejected (this is the new check)
+    scene(pg, mode="good", person="alice", lines="alice")
+    pg.wait_for_function("document.querySelector('#phint').textContent.includes('Lift')", timeout=20000)
+    scene(pg, mode="none"); pg.wait_for_function("document.querySelector('#phint').textContent.includes('again to confirm')", timeout=8000)
+    scene(pg, mode="good", person="alice", lines="bob")
+    pg.wait_for_function("document.querySelector('#phint').textContent.includes('try again')", timeout=20000)
+    ok("same hand shape but different palm lines is rejected", "Lines" in pg.inner_text("#pnote"), pg.inner_text("#pnote"))
+    scene(pg, mode="good", person="alice", lines="alice")
     scene(pg, mode="good", person="alice")
     pg.wait_for_function("document.querySelector('#phint').textContent.includes('Lift')", timeout=20000)
     scene(pg, mode="none"); pg.wait_for_function("document.querySelector('#phint').textContent.includes('again to confirm')", timeout=8000)
     scene(pg, mode="good", person="alice"); pg.wait_for_function("document.querySelector('#phint').textContent.includes('Palm saved')", timeout=20000)
     pg.screenshot(path=OUT + "05_saved.png")
     ok("same hand confirms and saves", True, pg.inner_text("#pnote"))
-    ok("template is 25 numbers, in memory only", pg.evaluate("state.palmTemplate?.f?.length") == 25 and pg.evaluate("!JSON.stringify(localStorage).includes('palmTemplate')"))
+    ok("template is 169 numbers (25 shape + 144 lines), in memory only", pg.evaluate("state.palmTemplate?.f?.length") == 169 and pg.evaluate("!JSON.stringify(localStorage).includes('palmTemplate')"))
     ok("camera is released after saving", pg.evaluate("camStream === null"))
     ok("Continue unlocked", not pg.is_disabled("#next"))
     pg.click("#next"); pg.wait_for_selector("#activate"); ok("goes on to activate with palm ID", "PWY-" in pg.inner_text("main, #stage, body"))

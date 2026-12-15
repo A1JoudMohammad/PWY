@@ -988,22 +988,22 @@ async function scanFlow(kind, mode, hooks = {}) {
     const r = kind === "face" ? 1.4 : 3.2; ctx.globalAlpha = kind === "face" ? .7 : ctx.globalAlpha;
     for (const p of lm) { ctx.beginPath(); ctx.arc(p.x * W, p.y * H, r, 0, 7); ctx.fill(); }
   };
-  const retry = (score, why) => { note.textContent = `Match ${score}%. ${why}`; col = mod.createCollector(mode === "verify" ? 16 : mod.NEED_FRAMES); setFill(0); bads = 0; };
+  const retry = (what, why) => { note.textContent = `${what}. ${why}`; col = mod.createCollector(mode === "verify" ? 16 : mod.NEED_FRAMES); setFill(0); bads = 0; };
   const finish = t => {
     if (mode === "verify") {   // paying: compare this scan with the one saved at sign-up
-      const dist = mod.distance(state[tplKey].f, t), score = mod.scoreOf(dist);
-      if (mod.matches(dist)) { palmStop?.(); draw(null); done("Recognised ✅"); note.textContent = `Match ${score}%`; navigator.vibrate?.(40); setTimeout(() => hooks.onMatch?.(score), 700); return; }
+      const c = mod.compare(state[tplKey].f, t), score = c.score;
+      if (c.ok) { palmStop?.(); draw(null); done("Recognised ✅"); note.textContent = c.text; navigator.vibrate?.(40); setTimeout(() => hooks.onMatch?.(score), 700); return; }
       if (++tries >= 3) { palmStop?.(); hooks.onFail?.(score); return; }
-      say("Not recognised, try again", "fail"); retry(score, `Try ${tries + 1} of 3.`); return;
+      say("Not recognised, try again", "fail"); retry(c.text, `Try ${tries + 1} of 3.`); return;
     }
-    const dist = mod.distance(first, t), score = mod.scoreOf(dist);
-    if (mod.matches(dist)) {
+    const c = mod.compare(first, t);
+    if (c.ok) {
       const id = "PWY-" + [...crypto.getRandomValues(new Uint8Array(4))].map(n => n.toString(16).padStart(2, "0")).join("").toUpperCase();
       state.printId = id; (state.enrolled ||= {})[kind] = id;
       state[tplKey] = { v: mod.TEMPLATE_VERSION, f: first };   // numbers only; kept in memory (saving to the database comes next)
-      palmStop?.(); draw(null); done(mod.TEXT.saved, id); note.textContent = `Match ${score}% · ID ${id}`; navigator.vibrate?.(40);
+      palmStop?.(); draw(null); done(mod.TEXT.saved, id); note.textContent = `${c.text} · ID ${id}`; navigator.vibrate?.(40);
     } else {
-      say("Let's try again", "fail"); retry(score, "The two scans were too different."); phase = "enrol"; first = null;
+      say("Let's try again", "fail"); retry(c.text, "The two scans were too different."); phase = "enrol"; first = null;
     }
   };
   const step = a => {
@@ -1026,7 +1026,7 @@ async function scanFlow(kind, mode, hooks = {}) {
     if (vid.readyState < 2 || vid.currentTime === lastT) return;
     lastT = vid.currentTime;
     let res; try { res = det.detect(vid, performance.now()); } catch { return; }
-    const a = mod.assess(res, vid.videoWidth, vid.videoHeight, trail);
+    const a = mod.assess(res, vid.videoWidth, vid.videoHeight, trail, vid);
     draw(res?.landmarks?.[0], a.ok); step(a);
   };
   say(mod.HINTS.none, "aim"); raf = requestAnimationFrame(tick);
