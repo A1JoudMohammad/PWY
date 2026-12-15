@@ -15,6 +15,7 @@ const WASM = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${VERSION}/wa
 const MODEL = "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task";
 
 export const NEED_FRAMES = 24;      // good frames collected per scan
+export const CONFIRM_FRAMES = 16;   // frames for the confirm and payment scans
 export const MATCH_MAX = 0.035;     // mean relative difference allowed between two scans (uncalibrated, see note at the top)
 export const LINES_MIN = 0.72;      // how alike two palm-line patterns must be, 1 is identical (uncalibrated)
 export const QUALITY_MIN = 1.5;     // below this the palm is too dark, flat or blurry to read lines from

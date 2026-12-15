@@ -4,8 +4,10 @@
  * (see features()) can leave the page. This measures face SHAPE from an ordinary camera. It is not the
  * depth-camera face recognition a phone uses, so treat it as a demo-grade check. Thresholds are not tuned yet.
  */
-import { createCollector, distance, scoreOf, NEED_FRAMES } from "./palmScan.js";
-export { createCollector, distance, scoreOf, NEED_FRAMES };
+import { createCollector, distance, scoreOf } from "./palmScan.js";
+export { createCollector, distance, scoreOf };
+export const NEED_FRAMES = 12;      // good frames per scan (a face is steadier than a hand, so fewer are needed)
+export const CONFIRM_FRAMES = 8;
 
 const VERSION = "0.10.14";
 const BUNDLE = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${VERSION}/vision_bundle.mjs`;
@@ -48,7 +50,7 @@ export function features(lm, W, H) {
 
 export const HINTS = {
   none: "Show your face to the camera", edge: "Keep your whole face in view", far: "Move closer", near: "Move back a little",
-  centre: "Centre your face", turn: "Look straight at the camera", tilt: "Keep your head level", mouth: "Relax your mouth, no smiling",
+  centre: "Centre your face", turn: "Look straight at the lens", tilt: "Keep your head level", mouth: "Relax your mouth, no smiling",
   moving: "Hold still", good: "Hold still, scanning" };
 
 /* Looks at one camera frame and says what the person should change, or that the frame is good. */
@@ -58,17 +60,17 @@ export function assess(res, W, H, trail) {
   if (lm.some(p => p.x < 0.01 || p.x > 0.99 || p.y < 0.01 || p.y > 0.99)) return { ok: false, why: "edge", lm };
   const px = i => ({ x: lm[i].x * W, y: lm[i].y * H }), dd = (a, b) => Math.hypot(px(a).x - px(b).x, px(a).y - px(b).y);
   const faceW = dd(234, 454) / Math.min(W, H);
-  if (faceW < 0.3) return { ok: false, why: "far", lm };
+  if (faceW < 0.25) return { ok: false, why: "far", lm };
   if (faceW > 0.95) return { ok: false, why: "near", lm };
-  if (Math.abs(lm[1].x - 0.5) > 0.25 || Math.abs(lm[1].y - 0.5) > 0.28) return { ok: false, why: "centre", lm };
+  if (Math.abs(lm[1].x - 0.5) > 0.3 || Math.abs(lm[1].y - 0.5) > 0.32) return { ok: false, why: "centre", lm };
   const l = dd(1, 234), r = dd(1, 454), yaw = (l - r) / (l + r);
   const eyeY = (px(33).y + px(263).y) / 2, pitch = (px(1).y - eyeY) / ((px(152).y - eyeY) || 1);
-  if (Math.abs(yaw) > 0.12 || pitch < 0.36 || pitch > 0.7) return { ok: false, why: "turn", lm };
+  if (Math.abs(yaw) > 0.17 || pitch < 0.32 || pitch > 0.76) return { ok: false, why: "turn", lm };
   const roll = Math.abs(Math.atan2(px(263).y - px(33).y, px(263).x - px(33).x) * 180 / Math.PI);
-  if (roll > 10) return { ok: false, why: "tilt", lm };
-  if (dd(13, 14) / (dd(61, 291) || 1) > 0.18) return { ok: false, why: "mouth", lm };
+  if (roll > 14) return { ok: false, why: "tilt", lm };
+  if (dd(13, 14) / (dd(61, 291) || 1) > 0.26) return { ok: false, why: "mouth", lm };
   trail.push({ x: lm[1].x, y: lm[1].y }); if (trail.length > 6) trail.shift();
-  const still = trail.length >= 4 && Math.max(...trail.map(p => Math.hypot(p.x - trail[0].x, p.y - trail[0].y))) < 0.012;
+  const still = trail.length >= 4 && Math.max(...trail.map(p => Math.hypot(p.x - trail[0].x, p.y - trail[0].y))) < 0.02;
   if (!still) return { ok: false, why: "moving", lm };
   return { ok: true, why: "good", lm, feat: features(lm, W, H) };
 }

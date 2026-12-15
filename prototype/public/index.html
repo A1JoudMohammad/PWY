@@ -430,8 +430,11 @@ body.ret #age{display:none}
 .pc{position:absolute;width:26px;height:26px;border:0 solid var(--ring);transition:border-color .3s}
 .pc.a{left:12px;top:12px;border-width:3px 0 0 3px;border-top-left-radius:10px}.pc.b{right:12px;top:12px;border-width:3px 3px 0 0;border-top-right-radius:10px}
 .pc.c{left:12px;bottom:12px;border-width:0 0 3px 3px;border-bottom-left-radius:10px}.pc.d{right:12px;bottom:12px;border-width:0 3px 3px 0;border-bottom-right-radius:10px}
-.phint{font-weight:800;font-size:1.15em;min-height:1.5em;text-align:center}
-.pbar{width:min(92vw,340px);height:8px;border-radius:99px;background:color-mix(in srgb,var(--text) 16%,transparent);overflow:hidden}
+/* the words sit at the TOP of the camera picture, next to the lens, so you can read them while looking at the camera */
+.ptop{position:absolute;left:10px;right:10px;top:10px;z-index:3;display:flex;flex-direction:column;gap:7px;transform:none}
+.phint{font-weight:800;font-size:1.1em;line-height:1.25;min-height:1.25em;text-align:center;color:#fff;background:rgba(5,8,12,.74);padding:9px 12px;border-radius:14px;text-shadow:0 1px 2px #000;backdrop-filter:blur(4px)}
+.palmscan[data-state="fail"] .phint{background:rgba(120,20,20,.82)}.palmscan[data-state="ok"] .phint{background:rgba(10,90,55,.85)}
+.pbar{height:7px;border-radius:99px;background:rgba(255,255,255,.28);overflow:hidden}
 .pbar i{display:block;height:100%;width:0;border-radius:99px;background:var(--accent);transition:width .12s linear}
 .pfail[hidden]{display:none}
 .palmscan[data-kind="face"] .pguide{inset:12% 20%;width:60%;height:76%}
@@ -828,9 +831,8 @@ const scanBody = kind => `<div class="palmwrap">
       <canvas id="pov" aria-hidden="true"></canvas>
       <svg class="pguide" viewBox="0 0 64 64" aria-hidden="true">${GUIDE[kind]}</svg>
       <i class="pline"></i><b class="pc a"></b><b class="pc b"></b><b class="pc c"></b><b class="pc d"></b>
+      <div class="ptop"><div class="phint" id="phint" role="status" aria-live="polite">Starting camera…</div><div class="pbar" aria-hidden="true"><i id="pfill"></i></div></div>
     </div>
-    <div class="phint" id="phint" role="status" aria-live="polite">Starting camera…</div>
-    <div class="pbar" aria-hidden="true"><i id="pfill"></i></div>
     <div class="pid" id="pnote">${kind === "face" ? "Face tracking" : "Hand tracking"} runs on this device. No photos are saved.</div>
     <div class="row pfail" id="pfail" hidden><button class="btn ghost" id="palmDemo" type="button">Use demo scan</button><button class="btn" id="palmRetry" type="button">Try again</button></div>
   </div>`;
@@ -976,7 +978,7 @@ async function scanFlow(kind, mode, hooks = {}) {
   try { mod = await import(kind === "face" ? "./faceScan.js" : "./palmScan.js"); det = await mod.loadDetector(); }
   catch { return stuck(`The ${kind} AI could not load. It needs the internet the first time.`); }
   if (!alive || !box.isConnected) return palmStop?.();
-  let col = mod.createCollector(mode === "verify" ? 16 : mod.NEED_FRAMES);
+  let col = mod.createCollector(mode === "verify" ? (mod.CONFIRM_FRAMES || 16) : mod.NEED_FRAMES);
   const setFill = p => { fill.style.width = Math.round(p * 100) + "%"; };
   const draw = (lm, ok) => {
     const dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
@@ -988,7 +990,7 @@ async function scanFlow(kind, mode, hooks = {}) {
     const r = kind === "face" ? 1.4 : 3.2; ctx.globalAlpha = kind === "face" ? .7 : ctx.globalAlpha;
     for (const p of lm) { ctx.beginPath(); ctx.arc(p.x * W, p.y * H, r, 0, 7); ctx.fill(); }
   };
-  const retry = (what, why) => { note.textContent = `${what}. ${why}`; col = mod.createCollector(mode === "verify" ? 16 : mod.NEED_FRAMES); setFill(0); bads = 0; };
+  const retry = (what, why) => { note.textContent = `${what}. ${why}`; col = mod.createCollector(mode === "verify" ? (mod.CONFIRM_FRAMES || 16) : mod.NEED_FRAMES); setFill(0); bads = 0; };
   const finish = t => {
     if (mode === "verify") {   // paying: compare this scan with the one saved at sign-up
       const c = mod.compare(state[tplKey].f, t), score = c.score;
@@ -1009,11 +1011,11 @@ async function scanFlow(kind, mode, hooks = {}) {
   const step = a => {
     const now = performance.now();
     if (phase === "lift") {   // wait until the person has left the picture, then scan again to confirm
-      if (a.why === "none") { lostAt ||= now; if (now - lostAt > 600) { phase = "confirm"; lostAt = 0; col = mod.createCollector(16); say(mod.TEXT.again, "aim"); } }
+      if (a.why === "none") { lostAt ||= now; if (now - lostAt > 600) { phase = "confirm"; lostAt = 0; col = mod.createCollector(mod.CONFIRM_FRAMES || 16); say(mod.TEXT.again, "aim"); } }
       else lostAt = 0;
       return;
     }
-    if (!a.ok) { if (++bads > 10) { col.reset(); setFill(0); } say(mod.HINTS[a.why], a.why === "none" ? "aim" : "adjust"); return; }
+    if (!a.ok) { if (++bads > 36) { col.reset(); setFill(0); } say(mod.HINTS[a.why], a.why === "none" ? "aim" : "adjust"); return; }
     bads = 0; setFill(col.add(a.feat)); say(mode === "verify" ? "Hold still, verifying" : phase === "confirm" ? "Hold still, confirming" : mod.HINTS.good, "scan");
     if (!col.done) return;
     if (phase === "enrol") { first = col.template(); phase = "lift"; setFill(0); say(mod.TEXT.lift, "ok"); }
