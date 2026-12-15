@@ -574,15 +574,87 @@ const screens = {
               <li><b>No cards, no phones</b><span>The customer needs nothing in their hands.</span></li>
               <li><b>Every sale in one place</b><span>See today's payments and totals on your dashboard.</span></li>
             </ul>
-            <div class="row"><button class="btn" data-go="21">Create company account</button></div>
+            <div class="row"><button class="btn ghost" data-go="23">Log in</button><button class="btn" data-go="21">Create company account</button></div>
             <p class="otherdoor"><button type="button" class="link" data-act="cust">Not a business? Go to customer sign-up</button></p>`,
-  21: () => `<h2 tabindex="-1">Company account</h2><p class="sub">Sign-up opens in the next step.</p>
-            <div class="row"><button class="btn ghost" data-go="20">Back</button></div>`,
+  21: () => `<h2 tabindex="-1">Company account</h2><p class="sub">Create a login for your business.</p>
+            <form id="bizSignup" autocomplete="on">
+              <label class="field"><span>Company name</span><input name="company" required minlength="2" maxlength="80" placeholder="Your company" autocomplete="organization"></label>
+              <label class="field"><span>Your name</span><input name="owner" required minlength="2" maxlength="80" placeholder="Owner or manager" autocomplete="name"></label>
+              <label class="field"><span>Work email</span><input name="email" type="email" required placeholder="you@company.com" autocomplete="email" autocapitalize="off" spellcheck="false"></label>
+              <label class="field"><span>Password</span><input name="password" type="password" required minlength="8" placeholder="8+ characters" autocomplete="new-password"></label>
+              <label class="field"><span>Repeat password</span><input name="again" type="password" required minlength="8" placeholder="Same password" autocomplete="new-password"></label>
+              <p class="msg" id="bizMsg" role="alert"></p>
+              <div class="row"><button type="button" class="btn ghost" data-go="20">Back</button><button class="btn" type="submit">Create account</button></div>
+            </form>
+            <p class="otherdoor"><button type="button" class="link" data-go="23">Already have an account? Log in</button></p>`,
+  22: () => `<div class="big"><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="12" y="18" width="40" height="30" rx="6"/><path d="M14 22l18 14 18-14"/></svg></div>
+            <h2 class="center" tabindex="-1">Check your email</h2>
+            <p class="sub center">We sent a link to <b>${esc(state.bizEmail || "your email")}</b>. Open it to confirm your account, then log in. No email? Look in spam.</p>
+            <div class="row"><button class="btn ghost" data-go="21">Back</button><button class="btn" data-go="23">Go to log in</button></div>`,
+  23: () => `<h2 tabindex="-1">Company log in</h2>
+            <form id="bizLogin" autocomplete="on">
+              <label class="field"><span>Email</span><input id="bizEmailIn" name="email" type="email" required placeholder="you@company.com" autocomplete="email" autocapitalize="off" spellcheck="false" value="${esc(state.bizEmail || "")}"></label>
+              <label class="field"><span>Password</span><input name="password" type="password" required placeholder="Your password" autocomplete="current-password"></label>
+              <p class="msg${state.bizNote ? "" : ""}" id="bizMsg" role="alert">${esc(state.bizNote || "")}</p>
+              <div class="row"><button type="button" class="btn ghost" data-go="20">Back</button><button class="btn" type="submit">Log in</button></div>
+            </form>
+            <p class="otherdoor"><button type="button" class="link" data-act="bizforgot">Forgot password?</button></p>
+            <p class="otherdoor"><button type="button" class="link" data-go="21">New company? Create an account</button></p>`,
+  24: () => `<h1 tabindex="-1" id="dashTitle">Loading…</h1><p class="sub" id="dashSub">One moment</p>
+            <div id="dashBody"></div>`,
+  25: () => `<h2 tabindex="-1">Choose a new password</h2>
+            <form id="bizNewPw" autocomplete="on">
+              <label class="field"><span>New password</span><input name="password" type="password" required minlength="8" placeholder="8+ characters" autocomplete="new-password"></label>
+              <label class="field"><span>Repeat password</span><input name="again" type="password" required minlength="8" placeholder="Same password" autocomplete="new-password"></label>
+              <p class="msg" id="bizMsg" role="alert"></p>
+              <div class="row"><button class="btn" type="submit">Save password</button></div>
+            </form>`,
 };
 stage.addEventListener("click", e => {
   const a = e.target.closest("[data-act]")?.dataset.act;
   if (a === "biz") { state.mode = "business"; document.body.classList.add("biz"); go(20); }
   if (a === "cust") { state.mode = null; document.body.classList.remove("biz"); go(0); }
+  if (a === "bizout") { M().then(m => m.signOut()).finally(() => { state.bizNote = "You are logged out."; go(20); }); }
+  if (a === "bizforgot") {
+    const em = $("#bizEmailIn")?.value.trim();
+    if (!em || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) { setMsg("Type your email above first, then tap Forgot password."); return; }
+    setMsg("Sending…", false);
+    M().then(m => m.resetPassword(em)).then(r => setMsg(r.ok ? "If that email has an account, we sent a link to reset the password." : r.error, !r.ok));
+  }
+});
+
+/* Company accounts (Supabase Auth, see merchantAuth.js). Loaded only when a company screen needs it. */
+const M = () => import("./merchantAuth.js");
+const setMsg = (t, bad = true) => { const m = $("#bizMsg"); if (m) { m.textContent = t; m.classList.toggle("bad", bad); } };
+stage.addEventListener("submit", async e => {
+  const id = e.target.id; if (!["bizSignup", "bizLogin", "bizNewPw"].includes(id)) return;
+  e.preventDefault();
+  const f = new FormData(e.target), btn = e.target.querySelector('[type="submit"]'), label = btn.textContent;
+  const lock = on => { btn.disabled = on; btn.innerHTML = on ? '<span class="spin"></span>Please wait' : esc(label); };
+  const email = (f.get("email") || "").trim(), pw = f.get("password") || "";
+  if (id !== "bizLogin" && pw !== f.get("again")) return setMsg("The two passwords are not the same.");
+  if (id !== "bizLogin" && pw.length < 8) return setMsg("Use a password with 8 or more characters.");
+  setMsg("", false); lock(true);
+  let r;
+  try {
+    const m = await M();
+    if (id === "bizSignup") {
+      const company = (f.get("company") || "").trim(), owner = (f.get("owner") || "").trim();
+      if (company.length < 2 || owner.length < 2) { lock(false); return setMsg("Please fill in the company name and your name."); }
+      r = await m.signUp({ company, owner, email, password: pw });
+      if (!e.target.isConnected) return;
+      if (r.ok) { state.bizEmail = email; return go(r.signedIn ? 24 : 22); }
+    } else if (id === "bizLogin") {
+      r = await m.signIn(email, pw);
+      if (!e.target.isConnected) return;
+      if (r.ok) { state.bizEmail = email; state.bizNote = ""; return go(24); }
+    } else {
+      r = await m.setNewPassword(pw);
+      if (!e.target.isConnected) return;
+      if (r.ok) return go(24);
+    }
+  } catch { r = { error: "Can't reach the server. Check your internet and try again." }; }
+  if (e.target.isConnected) { lock(false); setMsg(r.error || "Something went wrong. Please try again."); }
 });
 /* Section 2: sign up. Values stay in memory only; the password is never kept. */
 const AGE_LABEL = { young:"16-25", mid:"26-40", senior:"41+", kids:"Kids" };
@@ -621,6 +693,25 @@ stage.addEventListener("submit", e => {
 /* Section 3: bank link + bank code (all mocked, nothing real is asked or sent) */
 const BANKS = ["NBK","KFH","Gulf Bank","Boubyan","Burgan","CBK"];
 const afterRender = {};
+/* Company dashboard: the signed-in company's own details. The till and sales come in the next steps. */
+afterRender[24] = async () => {
+  const title = $("#dashTitle"); if (!title) return;
+  const me = await (await M()).current();
+  if (state.step !== 24) return;
+  if (!me) { state.bizNote = "Please log in."; return go(23); }
+  title.textContent = me.company; $("#dashSub").textContent = "Company account";
+  $("#dashBody").innerHTML = `<div class="card"><span>Status</span><span>${me.status === "active" ? "Active ✅" : esc(me.status)}</span></div>
+    <div class="card"><span>Owner</span><span>${esc(me.owner || "-")}</span></div>
+    <div class="card"><span>Login</span><span>${esc(me.email)}</span></div>
+    <ul class="benefits"><li><b>Take a payment</b><span>Coming next: enter an amount and the customer confirms with a scan.</span></li>
+      <li><b>Sales and totals</b><span>Coming next: today's payments and your totals.</span></li></ul>
+    <div class="row"><button class="btn ghost" data-act="bizout">Log out</button></div>`;
+};
+/* Landing: a company that is already logged in on this device goes straight to its dashboard. */
+afterRender[20] = () => {
+  let has = false; try { has = Object.keys(localStorage).some(k => /^sb-.*-auth-token$/.test(k)); } catch {}
+  if (has) M().then(m => m.current()).then(me => { if (me && state.step === 20) go(24); });
+};
 const newCode = () => String(Math.floor(100000 + Math.random() * 900000));
 const kwd = n => "KWD " + n.toFixed(3);
 const slot = '<div class="slot"><span></span></div>';
@@ -1312,7 +1403,24 @@ const intro = $("#intro"), reduced = matchMedia("(prefers-reduced-motion:reduce)
 document.documentElement.style.overflow = "hidden";
 const saved = profileStore.load();
 const showPick = () => intro.classList.add("s-pick");
-if (saved) {
+const authLink = /access_token=|type=(recovery|signup|magiclink|invite)|error_code=/.test(location.hash + location.search);
+if (authLink) {
+  /* Opened from a Supabase email link (confirm email or reset password): straight to the company screens, no intro */
+  state.mode = "business"; setAge("mid"); document.body.classList.add("biz", "on");
+  intro.remove(); document.documentElement.style.overflow = "";
+  const raw = location.hash + location.search, expired = /error_code=|error=/.test(raw), isReset = /type=recovery/.test(raw);
+  go(24);   // shows "Loading…" while the link is checked
+  (async () => {
+    let recovery = isReset;
+    const m = await M(); await m.onAuthEvent(ev => { if (ev === "PASSWORD_RECOVERY") recovery = true; });
+    const me = await m.current();
+    history.replaceState(null, "", location.pathname);
+    if (expired) { state.bizNote = "That link has expired. Request a new one."; return go(23); }
+    if (recovery && me) return go(25);
+    if (me) return go(24);
+    state.bizNote = "Your email is confirmed. Please log in."; go(23);
+  })().catch(() => { state.bizNote = "Please log in."; go(23); });
+} else if (saved) {
   /* Returning user: their theme from the first frame, wave then name, tap to skip, then the lock screen */
   Object.assign(state, { user: { name: saved.name, email: saved.email || "", ageRange: AGE_LABEL[saved.age], linkedToParent: saved.age === "kids" }, bank: saved.bank, balance: saved.balance,
     method: saved.method, enrolled: saved.enrolled || {}, pw: saved.pw, login: saved.login, pass: saved.pass, tx: saved.tx || [], activated: true });
