@@ -50,6 +50,8 @@ export const HINTS = {
   near: "Move your hand back a little", open: "Open your hand and spread your fingers", up: "Point your fingers up",
   moving: "Hold still", good: "Hold still, scanning" };
 
+export const TEXT = { name: "palm", lift: "Got it. Lift your hand away", again: "Show your palm again to confirm", saved: "Palm saved ✅" };
+
 /* Looks at one camera frame and says what the person should change, or that the frame is good. */
 export function assess(res, W, H, trail) {
   const lm = res?.landmarks?.[0], w = res?.worldLandmarks?.[0];

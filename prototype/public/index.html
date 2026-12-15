@@ -434,6 +434,7 @@ body.ret #age{display:none}
 .pbar{width:min(92vw,340px);height:8px;border-radius:99px;background:color-mix(in srgb,var(--text) 16%,transparent);overflow:hidden}
 .pbar i{display:block;height:100%;width:0;border-radius:99px;background:var(--accent);transition:width .12s linear}
 .pfail[hidden]{display:none}
+.palmscan[data-kind="face"] .pguide{inset:12% 20%;width:60%;height:76%}
 @media (prefers-reduced-motion:reduce){.palmscan[data-state="scan"] .pline{animation:none;top:50%}}
 </style>
 </head>
@@ -679,23 +680,27 @@ const scanLegacy = () => `<h2 tabindex="-1">Scan ${METHODS[state.method || "face
   <div class="row"><button class="btn ghost" data-go="3">Change</button><button class="btn" id="next" ${moreLeft() ? 'data-act="nextm"' : 'data-go="5"'} disabled>${moreLeft() ? "Next" : "Continue"}</button></div>`;
 
 
-/* Palm scan screen: the camera finds your hand on this device (see palmScan.js) and measures its shape. */
-const palmView = () => `<h2 tabindex="-1">Scan palm</h2>
-  ${state.queue?.length > 1 ? `<p class="sub">${state.queue.indexOf(state.method) + 1} / ${state.queue.length}</p>` : ""}
-  <div class="palmwrap">
-    <div class="palmscan" id="palmscan" data-state="load">
+/* Palm and face scan screens: the camera finds your hand or face on this device (palmScan.js, faceScan.js) and measures its shape. */
+const REAL_SCAN = ["palm", "face"];
+const GUIDE = { palm: ICONS.palm, face: '<ellipse cx="32" cy="32" rx="17" ry="23"/>' };
+const scanBody = kind => `<div class="palmwrap">
+    <div class="palmscan" id="palmscan" data-kind="${kind}" data-state="load">
       <video id="pcam" playsinline muted aria-hidden="true"></video>
       <canvas id="pov" aria-hidden="true"></canvas>
-      <svg class="pguide" viewBox="0 0 64 64" aria-hidden="true">${ICONS.palm}</svg>
+      <svg class="pguide" viewBox="0 0 64 64" aria-hidden="true">${GUIDE[kind]}</svg>
       <i class="pline"></i><b class="pc a"></b><b class="pc b"></b><b class="pc c"></b><b class="pc d"></b>
     </div>
     <div class="phint" id="phint" role="status" aria-live="polite">Starting camera…</div>
     <div class="pbar" aria-hidden="true"><i id="pfill"></i></div>
-    <div class="pid" id="pnote">Hand tracking runs on this device. No photos are saved.</div>
+    <div class="pid" id="pnote">${kind === "face" ? "Face tracking" : "Hand tracking"} runs on this device. No photos are saved.</div>
     <div class="row pfail" id="pfail" hidden><button class="btn ghost" id="palmDemo" type="button">Use demo scan</button><button class="btn" id="palmRetry" type="button">Try again</button></div>
-  </div>
+  </div>`;
+const scanView = kind => `<h2 tabindex="-1">Scan ${kind}</h2>
+  ${state.queue?.length > 1 ? `<p class="sub">${state.queue.indexOf(state.method) + 1} / ${state.queue.length}</p>` : ""}
+  ${scanBody(kind)}
   <div class="row"><button class="btn ghost" data-go="3">Change</button><button class="btn" id="next" ${moreLeft() ? 'data-act="nextm"' : 'data-go="5"'} disabled>${moreLeft() ? "Next" : "Continue"}</button></div>`;
-screens[4] = () => (state.method === "palm" && !state.palmFallback) ? palmView() : scanLegacy();
+const payIsReal = () => REAL_SCAN.includes(state.payMethod) && state[state.payMethod + "Template"] && !state.payFallback;
+screens[4] = () => (REAL_SCAN.includes(state.method) && !state.palmFallback) ? scanView(state.method) : scanLegacy();
 
 stage.addEventListener("click", e => {
   const m = e.target.closest("[data-method]");
@@ -712,7 +717,7 @@ stage.addEventListener("click", e => {
 });
 
 afterRender[4] = () => {
-  if (state.method === "palm" && !state.palmFallback) return palmFlow();
+  if (REAL_SCAN.includes(state.method) && !state.palmFallback) return scanFlow(state.method, "enrol");
   const btn = $("#scan"); if (!btn) return;
   const bar = btn.querySelector(".bar"), status = $("#status"), pid = $("#pid"), next = $("#next");
   const note = $("#note"), camBtn = $("#camBtn"), video = $("#cam"), m = state.method || "face";
@@ -808,29 +813,31 @@ stage.addEventListener("click", e => {
 afterRender[5] = () => { if (state.celebrate) { state.celebrate = false; confetti(); } };
 
 
-/* ---- Palm scan flow: find the hand, collect steady frames, lift, scan again to confirm ---- */
+/* ---- Scan flow (palm or face). Enrol: collect steady frames, look away, scan again to confirm.
+        Verify (paying): one scan, compared with the saved numbers. Nothing here stores or sends a picture. ---- */
 let palmStop = null;
 const HAND_LINES = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
-async function palmFlow() {
+async function scanFlow(kind, mode, hooks = {}) {
   const box = $("#palmscan"), vid = $("#pcam"), cv = $("#pov"), hint = $("#phint"), fill = $("#pfill"), note = $("#pnote"), fail = $("#pfail"), next = $("#next");
   if (!box) return;
+  const here = mode === "verify" ? 6 : 4, tplKey = kind + "Template";
   const say = (t, st) => { hint.textContent = t; box.dataset.state = st; };
-  const done = id => { box.dataset.state = "ok"; hint.textContent = "Palm saved ✅"; fill.style.width = "100%"; next.disabled = false; if (id) note.textContent = "ID " + id; };
-  $("#palmDemo").addEventListener("click", () => { state.palmFallback = true; go(4); });
-  $("#palmRetry").addEventListener("click", () => go(4));
-  if (state.printId) return done(state.printId);   // came back to this step: already scanned
-  let alive = true, det = null, raf = 0, lastT = -1, phase = "enrol", bads = 0, lostAt = 0, first = null, mod = null, ctx = null;
+  const done = (txt, id) => { box.dataset.state = "ok"; hint.textContent = txt; fill.style.width = "100%"; if (next) next.disabled = false; if (id) note.textContent = "ID " + id; };
+  $("#palmDemo").addEventListener("click", () => { if (mode === "verify") state.payFallback = true; else state.palmFallback = true; go(here); });
+  $("#palmRetry").addEventListener("click", () => go(here));
+  let alive = true, det = null, raf = 0, lastT = -1, phase = mode === "verify" ? "confirm" : "enrol", bads = 0, lostAt = 0, tries = 0, first = null, mod = null, ctx = null;
+  if (mode === "enrol" && state.printId) return done((await import(kind === "face" ? "./faceScan.js" : "./palmScan.js")).TEXT.saved, state.printId);   // came back to this step
   const trail = [];
   palmStop = () => { alive = false; cancelAnimationFrame(raf); try { det?.close?.(); } catch {} stopCam(); palmStop = null; };
   const stuck = msg => { palmStop?.(); say(msg, "fail"); fail.hidden = false; };
   say("Starting camera…", "load");
   if (!(await startCam(vid))) return stuck("The camera is off. Allow the camera, or use the demo scan.");
   box.style.setProperty("--vr", (vid.videoWidth / vid.videoHeight || 0.75).toFixed(4));
-  say("Loading hand AI…", "load");
-  try { mod = await import("./palmScan.js"); det = await mod.loadDetector(); }
-  catch { return stuck("The hand AI could not load. It needs the internet the first time."); }
+  say(kind === "face" ? "Loading face AI…" : "Loading hand AI…", "load");
+  try { mod = await import(kind === "face" ? "./faceScan.js" : "./palmScan.js"); det = await mod.loadDetector(); }
+  catch { return stuck(`The ${kind} AI could not load. It needs the internet the first time.`); }
   if (!alive || !box.isConnected) return palmStop?.();
-  let col = mod.createCollector(mod.NEED_FRAMES);
+  let col = mod.createCollector(mode === "verify" ? 16 : mod.NEED_FRAMES);
   const setFill = p => { fill.style.width = Math.round(p * 100) + "%"; };
   const draw = (lm, ok) => {
     const dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
@@ -838,35 +845,39 @@ async function palmFlow() {
     ctx ||= cv.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
     if (!lm) return;
     ctx.strokeStyle = ctx.fillStyle = ok ? "#33f09a" : "#ffffff"; ctx.lineWidth = 2.5; ctx.lineCap = "round"; ctx.globalAlpha = ok ? 1 : .85;
-    ctx.beginPath(); for (const [a, b] of HAND_LINES) { ctx.moveTo(lm[a].x * W, lm[a].y * H); ctx.lineTo(lm[b].x * W, lm[b].y * H); } ctx.stroke();
-    for (const p of lm) { ctx.beginPath(); ctx.arc(p.x * W, p.y * H, 3.2, 0, 7); ctx.fill(); }
+    if (kind === "palm") { ctx.beginPath(); for (const [a, b] of HAND_LINES) { ctx.moveTo(lm[a].x * W, lm[a].y * H); ctx.lineTo(lm[b].x * W, lm[b].y * H); } ctx.stroke(); }
+    const r = kind === "face" ? 1.4 : 3.2; ctx.globalAlpha = kind === "face" ? .7 : ctx.globalAlpha;
+    for (const p of lm) { ctx.beginPath(); ctx.arc(p.x * W, p.y * H, r, 0, 7); ctx.fill(); }
   };
+  const retry = (score, why) => { note.textContent = `Match ${score}%. ${why}`; col = mod.createCollector(mode === "verify" ? 16 : mod.NEED_FRAMES); setFill(0); bads = 0; };
   const finish = t => {
+    if (mode === "verify") {   // paying: compare this scan with the one saved at sign-up
+      const dist = mod.distance(state[tplKey].f, t), score = mod.scoreOf(dist);
+      if (mod.matches(dist)) { palmStop?.(); draw(null); done("Recognised ✅"); note.textContent = `Match ${score}%`; navigator.vibrate?.(40); setTimeout(() => hooks.onMatch?.(score), 700); return; }
+      if (++tries >= 3) { palmStop?.(); hooks.onFail?.(score); return; }
+      say("Not recognised, try again", "fail"); retry(score, `Try ${tries + 1} of 3.`); return;
+    }
     const dist = mod.distance(first, t), score = mod.scoreOf(dist);
     if (mod.matches(dist)) {
       const id = "PWY-" + [...crypto.getRandomValues(new Uint8Array(4))].map(n => n.toString(16).padStart(2, "0")).join("").toUpperCase();
-      state.printId = id; (state.enrolled ||= {}).palm = id;
-      state.palmTemplate = { v: mod.TEMPLATE_VERSION, f: first };   // numbers only; kept in memory (saving to the database comes next)
-      palmStop?.(); draw(null); done(id); note.textContent = `Match ${score}% · ID ${id}`; navigator.vibrate?.(40);
+      state.printId = id; (state.enrolled ||= {})[kind] = id;
+      state[tplKey] = { v: mod.TEMPLATE_VERSION, f: first };   // numbers only; kept in memory (saving to the database comes next)
+      palmStop?.(); draw(null); done(mod.TEXT.saved, id); note.textContent = `Match ${score}% · ID ${id}`; navigator.vibrate?.(40);
     } else {
-      note.textContent = `Match ${score}%. The two scans were too different.`; say("Let's try again", "fail");
-      phase = "enrol"; first = null; col = mod.createCollector(mod.NEED_FRAMES); setFill(0);
+      say("Let's try again", "fail"); retry(score, "The two scans were too different."); phase = "enrol"; first = null;
     }
   };
   const step = a => {
     const now = performance.now();
-    if (phase === "lift") {   // wait until the hand has left the picture, then scan again to confirm
-      if (a.why === "none") { lostAt ||= now; if (now - lostAt > 600) { phase = "confirm"; lostAt = 0; col = mod.createCollector(16); say("Show your palm again to confirm", "aim"); } }
+    if (phase === "lift") {   // wait until the person has left the picture, then scan again to confirm
+      if (a.why === "none") { lostAt ||= now; if (now - lostAt > 600) { phase = "confirm"; lostAt = 0; col = mod.createCollector(16); say(mod.TEXT.again, "aim"); } }
       else lostAt = 0;
       return;
     }
-    if (!a.ok) {
-      if (++bads > 10) { col.reset(); setFill(0); }
-      say(col.progress > 0 && a.why !== "none" ? mod.HINTS[a.why] : mod.HINTS[a.why], a.why === "none" ? "aim" : "adjust"); return;
-    }
-    bads = 0; setFill(col.add(a.feat)); say(phase === "confirm" ? "Hold still, confirming" : mod.HINTS.good, "scan");
+    if (!a.ok) { if (++bads > 10) { col.reset(); setFill(0); } say(mod.HINTS[a.why], a.why === "none" ? "aim" : "adjust"); return; }
+    bads = 0; setFill(col.add(a.feat)); say(mode === "verify" ? "Hold still, verifying" : phase === "confirm" ? "Hold still, confirming" : mod.HINTS.good, "scan");
     if (!col.done) return;
-    if (phase === "enrol") { first = col.template(); phase = "lift"; setFill(0); say("Got it. Lift your hand away", "ok"); }
+    if (phase === "enrol") { first = col.template(); phase = "lift"; setFill(0); say(mod.TEXT.lift, "ok"); }
     else finish(col.template());
   };
   const tick = () => {
@@ -923,16 +934,16 @@ const newOrder = () => {
 };
 stage.addEventListener("click", e => {
   const a = e.target.closest("[data-act]")?.dataset.act;
-  if (a === "try" || a === "again") { if (state.balance == null) state.balance = 250; state.order = newOrder(); state.payStage = "scan"; state.balFrom = null;
+  if (a === "try" || a === "again") { if (state.balance == null) state.balance = 250; state.order = newOrder(); state.payStage = "scan"; state.balFrom = null; state.declineWhy = null; state.payFallback = false;
     const ks = Object.keys(state.enrolled || {}); state.payMethod = ks.length ? ks[Math.random() * ks.length | 0] : state.method; go(6); }
   if (a === "restart") {
-    profileStore.clear(); ["lock", "setup", "signedIn", "balFrom", "hideBal", "newTx", "recentOpen", "showAllTx", "pw", "login", "pass", "tx", "user", "bank", "bankStage", "otpCode", "balance", "prevBalance", "method", "printId", "all", "queue", "enrolled", "payMethod", "activated", "order", "payStage", "receipt", "celebrate"].forEach(k => delete state[k]);
+    profileStore.clear(); ["lock", "setup", "signedIn", "balFrom", "hideBal", "newTx", "recentOpen", "showAllTx", "pw", "login", "pass", "tx", "user", "bank", "bankStage", "otpCode", "balance", "prevBalance", "method", "printId", "all", "queue", "enrolled", "payMethod", "activated", "order", "payStage", "receipt", "celebrate", "palmTemplate", "faceTemplate", "palmFallback", "payFallback", "declineWhy"].forEach(k => delete state[k]);
     go(0);
   }
 });
 screens[6] = () => {
   const o = state.order || (state.order = newOrder());
-  if (state.payStage === "declined") return `<h2 tabindex="-1">Declined</h2><p class="sub">${o.shop}, ${kwd(o.amount)}</p>
+  if (state.payStage === "declined") return `<h2 tabindex="-1">${state.declineWhy ? "Not recognised" : "Declined"}</h2><p class="sub">${state.declineWhy ? "Your " + state.payMethod + " did not match, so nothing was paid. " : ""}${o.shop}, ${kwd(o.amount)}</p>
     <div class="row">${state.signedIn ? '<button class="btn ghost" data-act="home">Done</button>' : '<button class="btn ghost" data-act="restart">Start over</button>'}<button class="btn" data-act="again">Try again</button></div>`;
   if (state.payStage === "paid") return `<div class="big"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M16 34l12 12 22-26"/></svg></div>
     <h2 class="center" tabindex="-1">Paid ✅</h2>
@@ -940,6 +951,9 @@ screens[6] = () => {
     <div class="card"><span>${state.bank || "Bank"}</span><span id="bal">${kwd(state.prevBalance ?? state.balance)}</span></div>
     <p class="pid">Ref ${state.receipt}</p>
     <div class="row">${state.signedIn ? '<button class="btn ghost" data-act="home">Done</button>' : '<button class="btn ghost" data-act="restart">Start over</button>'}<button class="btn" data-act="again">Pay again</button></div>`;
+  if (payIsReal()) return `<h2 tabindex="-1">${kwd(o.amount)}</h2><p class="sub">${o.shop} · pay with your ${state.payMethod}</p>
+    ${scanBody(state.payMethod)}
+    <div class="row"><button class="btn ghost" data-go="${state.signedIn ? 10 : 5}">Cancel</button></div>`;
   return `<h2 tabindex="-1">${kwd(o.amount)}</h2><p class="sub">${o.shop}</p>
     <div class="scanwrap">
       <div class="scan hold auto" aria-hidden="true">
@@ -955,7 +969,7 @@ afterRender[6] = () => {
   const o = state.order; if (!o) return;
   if (state.payStage === "scan") {
     const tok = state.payTok = {};
-    Promise.all([paymentService.pay({ ...o, bank: state.bank, method: state.payMethod || state.method }), new Promise(r => setTimeout(r, 2000))]).then(([res]) => {
+    const charge = minMs => Promise.all([paymentService.pay({ ...o, bank: state.bank, method: state.payMethod || state.method }), new Promise(r => setTimeout(r, minMs))]).then(([res]) => {
       if (state.payTok !== tok || state.step !== 6) return;   // cancelled or left the screen
       if (!res.ok) { state.payStage = "declined"; go(6); return; }
       state.prevBalance = state.balance; state.balance = Math.round((state.balance - res.amount) * 1000) / 1000;
@@ -963,6 +977,9 @@ afterRender[6] = () => {
       (state.tx ||= []).unshift({ shop: o.shop, amount: res.amount, method: state.payMethod || state.method, ref: res.ref, t: Date.now() });
       persist(); go(6);
     });
+    /* Palm and face with a saved scan: scan live first and pay only on a match. Otherwise the demo animation. */
+    if (payIsReal()) scanFlow(state.payMethod, "verify", { onMatch: () => charge(0), onFail: () => { if (state.payTok !== tok || state.step !== 6) return; state.payStage = "declined"; state.declineWhy = true; go(6); } });
+    else charge(2000);
   } else if (state.payStage === "paid") {
     if (state.celebrate) { state.celebrate = false; confetti(); }
     const el = $("#bal"), from = state.prevBalance, to = state.balance, t0 = performance.now();
