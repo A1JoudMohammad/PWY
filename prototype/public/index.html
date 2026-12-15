@@ -416,6 +416,25 @@ body.ret #age{display:none}
 @keyframes shine{to{background-position:300% 0}}
 @keyframes bump{0%{transform:scaleY(.6)}60%{transform:scaleY(1.7)}100%{transform:scaleY(1)}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
+/* Palm scan screen */
+.palmwrap{display:flex;flex-direction:column;align-items:center;gap:12px;padding-block:8px}
+.palmscan{--ring:#fff;position:relative;width:min(92vw,340px,calc(52vh * var(--vr,.75)));aspect-ratio:var(--vr,.75);border-radius:28px;overflow:hidden;background:#05080c;isolation:isolate;box-shadow:0 0 0 3px var(--ring)}
+.palmscan[data-state="scan"]{--ring:var(--accent2)}.palmscan[data-state="ok"]{--ring:var(--accent3)}.palmscan[data-state="fail"]{--ring:var(--bad)}
+.palmscan video,.palmscan canvas{position:absolute;inset:0;width:100%;height:100%;transform:scaleX(-1);object-fit:fill}
+.palmscan .pguide{position:absolute;inset:14% 16%;width:68%;height:72%;fill:none;stroke:#fff;stroke-width:1.4;stroke-dasharray:3 4;opacity:.5;transition:opacity .3s}
+.palmscan[data-state="scan"] .pguide,.palmscan[data-state="ok"] .pguide{opacity:0}
+.pline{position:absolute;left:8%;right:8%;top:10%;height:3px;border-radius:3px;background:var(--accent2);box-shadow:0 0 14px var(--accent2);opacity:0}
+.palmscan[data-state="scan"] .pline{opacity:1;animation:palmsweep 1.3s ease-in-out infinite alternate}
+@keyframes palmsweep{to{top:88%}}
+.pc{position:absolute;width:26px;height:26px;border:0 solid var(--ring);transition:border-color .3s}
+.pc.a{left:12px;top:12px;border-width:3px 0 0 3px;border-top-left-radius:10px}.pc.b{right:12px;top:12px;border-width:3px 3px 0 0;border-top-right-radius:10px}
+.pc.c{left:12px;bottom:12px;border-width:0 0 3px 3px;border-bottom-left-radius:10px}.pc.d{right:12px;bottom:12px;border-width:0 3px 3px 0;border-bottom-right-radius:10px}
+.phint{font-weight:800;font-size:1.15em;min-height:1.5em;text-align:center}
+.pbar{width:min(92vw,340px);height:8px;border-radius:99px;background:color-mix(in srgb,var(--text) 16%,transparent);overflow:hidden}
+.pbar i{display:block;height:100%;width:0;border-radius:99px;background:var(--accent);transition:width .12s linear}
+.pfail[hidden]{display:none}
+@media (prefers-reduced-motion:reduce){.palmscan[data-state="scan"] .pline{animation:none;top:50%}}
 </style>
 </head>
 <body>
@@ -643,7 +662,7 @@ screens[3] = () => `<h2 tabindex="-1">Choose one</h2>
   <div class="row"><button class="btn ghost" data-go="2">Back</button></div>`;
 
 const moreLeft = () => state.queue && Object.keys(state.enrolled || {}).length + (state.printId ? 0 : 1) < state.queue.length;
-screens[4] = () => `<h2 tabindex="-1">Scan ${METHODS[state.method || "face"].toLowerCase()}</h2>
+const scanLegacy = () => `<h2 tabindex="-1">Scan ${METHODS[state.method || "face"].toLowerCase()}</h2>
   ${state.queue?.length > 1 ? `<p class="sub">${state.queue.indexOf(state.method) + 1} / ${state.queue.length}</p>` : ""}
   <div class="scanwrap">
     <button type="button" class="scan" id="scan" aria-label="Press and hold to scan">
@@ -659,6 +678,25 @@ screens[4] = () => `<h2 tabindex="-1">Scan ${METHODS[state.method || "face"].toL
   </div>
   <div class="row"><button class="btn ghost" data-go="3">Change</button><button class="btn" id="next" ${moreLeft() ? 'data-act="nextm"' : 'data-go="5"'} disabled>${moreLeft() ? "Next" : "Continue"}</button></div>`;
 
+
+/* Palm scan screen: the camera finds your hand on this device (see palmScan.js) and measures its shape. */
+const palmView = () => `<h2 tabindex="-1">Scan palm</h2>
+  ${state.queue?.length > 1 ? `<p class="sub">${state.queue.indexOf(state.method) + 1} / ${state.queue.length}</p>` : ""}
+  <div class="palmwrap">
+    <div class="palmscan" id="palmscan" data-state="load">
+      <video id="pcam" playsinline muted aria-hidden="true"></video>
+      <canvas id="pov" aria-hidden="true"></canvas>
+      <svg class="pguide" viewBox="0 0 64 64" aria-hidden="true">${ICONS.palm}</svg>
+      <i class="pline"></i><b class="pc a"></b><b class="pc b"></b><b class="pc c"></b><b class="pc d"></b>
+    </div>
+    <div class="phint" id="phint" role="status" aria-live="polite">Starting camera…</div>
+    <div class="pbar" aria-hidden="true"><i id="pfill"></i></div>
+    <div class="pid" id="pnote">Hand tracking runs on this device. No photos are saved.</div>
+    <div class="row pfail" id="pfail" hidden><button class="btn ghost" id="palmDemo" type="button">Use demo scan</button><button class="btn" id="palmRetry" type="button">Try again</button></div>
+  </div>
+  <div class="row"><button class="btn ghost" data-go="3">Change</button><button class="btn" id="next" ${moreLeft() ? 'data-act="nextm"' : 'data-go="5"'} disabled>${moreLeft() ? "Next" : "Continue"}</button></div>`;
+screens[4] = () => (state.method === "palm" && !state.palmFallback) ? palmView() : scanLegacy();
+
 stage.addEventListener("click", e => {
   const m = e.target.closest("[data-method]");
   const al = e.target.closest("#allBox");
@@ -666,14 +704,15 @@ stage.addEventListener("click", e => {
   if (m) {
     const k = m.dataset.method, all = Object.keys(METHODS);
     state.queue = state.all ? [k, ...all.filter(x => x !== k)] : [k];   // with "All 3" each method is enrolled in turn
-    state.enrolled = {}; state.method = k; state.printId = null; state.activated = false; go(4);
+    state.enrolled = {}; state.method = k; state.printId = null; state.activated = false; state.palmFallback = false; go(4);
   }
   if (e.target.closest('[data-act="nextm"]')) {
-    state.method = state.queue[Object.keys(state.enrolled).length]; state.printId = null; go(4);
+    state.method = state.queue[Object.keys(state.enrolled).length]; state.printId = null; state.palmFallback = false; go(4);
   }
 });
 
 afterRender[4] = () => {
+  if (state.method === "palm" && !state.palmFallback) return palmFlow();
   const btn = $("#scan"); if (!btn) return;
   const bar = btn.querySelector(".bar"), status = $("#status"), pid = $("#pid"), next = $("#next");
   const note = $("#note"), camBtn = $("#camBtn"), video = $("#cam"), m = state.method || "face";
@@ -767,6 +806,81 @@ stage.addEventListener("click", e => {
   setTimeout(() => { state.activated = true; state.signedIn = true; state.celebrate = true; seedTx(); persist(); go(5); }, 1100);
 });
 afterRender[5] = () => { if (state.celebrate) { state.celebrate = false; confetti(); } };
+
+
+/* ---- Palm scan flow: find the hand, collect steady frames, lift, scan again to confirm ---- */
+let palmStop = null;
+const HAND_LINES = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+async function palmFlow() {
+  const box = $("#palmscan"), vid = $("#pcam"), cv = $("#pov"), hint = $("#phint"), fill = $("#pfill"), note = $("#pnote"), fail = $("#pfail"), next = $("#next");
+  if (!box) return;
+  const say = (t, st) => { hint.textContent = t; box.dataset.state = st; };
+  const done = id => { box.dataset.state = "ok"; hint.textContent = "Palm saved ✅"; fill.style.width = "100%"; next.disabled = false; if (id) note.textContent = "ID " + id; };
+  $("#palmDemo").addEventListener("click", () => { state.palmFallback = true; go(4); });
+  $("#palmRetry").addEventListener("click", () => go(4));
+  if (state.printId) return done(state.printId);   // came back to this step: already scanned
+  let alive = true, det = null, raf = 0, lastT = -1, phase = "enrol", bads = 0, lostAt = 0, first = null, mod = null, ctx = null;
+  const trail = [];
+  palmStop = () => { alive = false; cancelAnimationFrame(raf); try { det?.close?.(); } catch {} stopCam(); palmStop = null; };
+  const stuck = msg => { palmStop?.(); say(msg, "fail"); fail.hidden = false; };
+  say("Starting camera…", "load");
+  if (!(await startCam(vid))) return stuck("The camera is off. Allow the camera, or use the demo scan.");
+  box.style.setProperty("--vr", (vid.videoWidth / vid.videoHeight || 0.75).toFixed(4));
+  say("Loading hand AI…", "load");
+  try { mod = await import("./palmScan.js"); det = await mod.loadDetector(); }
+  catch { return stuck("The hand AI could not load. It needs the internet the first time."); }
+  if (!alive || !box.isConnected) return palmStop?.();
+  let col = mod.createCollector(mod.NEED_FRAMES);
+  const setFill = p => { fill.style.width = Math.round(p * 100) + "%"; };
+  const draw = (lm, ok) => {
+    const dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+    if (cv.width !== W * dpr) { cv.width = W * dpr; cv.height = H * dpr; }
+    ctx ||= cv.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+    if (!lm) return;
+    ctx.strokeStyle = ctx.fillStyle = ok ? "#33f09a" : "#ffffff"; ctx.lineWidth = 2.5; ctx.lineCap = "round"; ctx.globalAlpha = ok ? 1 : .85;
+    ctx.beginPath(); for (const [a, b] of HAND_LINES) { ctx.moveTo(lm[a].x * W, lm[a].y * H); ctx.lineTo(lm[b].x * W, lm[b].y * H); } ctx.stroke();
+    for (const p of lm) { ctx.beginPath(); ctx.arc(p.x * W, p.y * H, 3.2, 0, 7); ctx.fill(); }
+  };
+  const finish = t => {
+    const dist = mod.distance(first, t), score = mod.scoreOf(dist);
+    if (mod.matches(dist)) {
+      const id = "PWY-" + [...crypto.getRandomValues(new Uint8Array(4))].map(n => n.toString(16).padStart(2, "0")).join("").toUpperCase();
+      state.printId = id; (state.enrolled ||= {}).palm = id;
+      state.palmTemplate = { v: mod.TEMPLATE_VERSION, f: first };   // numbers only; kept in memory (saving to the database comes next)
+      palmStop?.(); draw(null); done(id); note.textContent = `Match ${score}% · ID ${id}`; navigator.vibrate?.(40);
+    } else {
+      note.textContent = `Match ${score}%. The two scans were too different.`; say("Let's try again", "fail");
+      phase = "enrol"; first = null; col = mod.createCollector(mod.NEED_FRAMES); setFill(0);
+    }
+  };
+  const step = a => {
+    const now = performance.now();
+    if (phase === "lift") {   // wait until the hand has left the picture, then scan again to confirm
+      if (a.why === "none") { lostAt ||= now; if (now - lostAt > 600) { phase = "confirm"; lostAt = 0; col = mod.createCollector(16); say("Show your palm again to confirm", "aim"); } }
+      else lostAt = 0;
+      return;
+    }
+    if (!a.ok) {
+      if (++bads > 10) { col.reset(); setFill(0); }
+      say(col.progress > 0 && a.why !== "none" ? mod.HINTS[a.why] : mod.HINTS[a.why], a.why === "none" ? "aim" : "adjust"); return;
+    }
+    bads = 0; setFill(col.add(a.feat)); say(phase === "confirm" ? "Hold still, confirming" : mod.HINTS.good, "scan");
+    if (!col.done) return;
+    if (phase === "enrol") { first = col.template(); phase = "lift"; setFill(0); say("Got it. Lift your hand away", "ok"); }
+    else finish(col.template());
+  };
+  const tick = () => {
+    if (!alive) return;
+    if (!box.isConnected) return palmStop?.();
+    raf = requestAnimationFrame(tick);
+    if (vid.readyState < 2 || vid.currentTime === lastT) return;
+    lastT = vid.currentTime;
+    let res; try { res = det.detect(vid, performance.now()); } catch { return; }
+    const a = mod.assess(res, vid.videoWidth, vid.videoHeight, trail);
+    draw(res?.landmarks?.[0], a.ok); step(a);
+  };
+  say(mod.HINTS.none, "aim"); raf = requestAnimationFrame(tick);
+}
 
 /* Camera helpers: live preview only. Frames are never captured, stored or sent. */
 let camStream = null;
@@ -1113,6 +1227,7 @@ const placeholder = i => `<h2 tabindex="-1">${STEPS[i-1]}</h2><p class="sub">Com
 
 let keyHandler = null;
 function go(i){
+  palmStop?.();
   stopCam();   // the camera is only on during the scan step
   if (keyHandler) { removeEventListener("keydown", keyHandler); keyHandler = null; }
   const back = i < state.step; state.step = i;
