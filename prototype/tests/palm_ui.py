@@ -38,7 +38,7 @@ def ok(name, cond, extra=""):
     res.append((name, bool(cond))); print(("PASS " if cond else "FAIL ") + name + (" " + str(extra) if extra else ""))
 
 def to_palm(pg, theme="mid"):
-    pg.goto(URL); pg.wait_for_selector("#intro.s-pick .ip", timeout=8000); pg.click(f'.ip[data-start="{theme}"]'); pg.click('[data-go="1"]')
+    pg.goto(URL); pg.wait_for_selector("#intro.s-pick [data-who]", timeout=8000); pg.click('[data-who="customer"]'); pg.click(f'.ip[data-start="{theme}"]'); pg.click('[data-go="1"]')
     pg.fill('input[name="name"]', "Test"); pg.fill("#emailIn", "test"); pg.click('[data-mail="@gmail.com"]'); pg.fill('input[name="password"]', "password123")
     pg.click('button[type="submit"]'); pg.click('[data-bank="NBK"]'); pg.click("#connect"); pg.wait_for_selector("#otp")
     pg.fill("#otp", pg.inner_text("#demoCode")); pg.click("#confirm:not([disabled])"); pg.wait_for_selector("text=Bank linked"); pg.click('button[data-go="3"]')

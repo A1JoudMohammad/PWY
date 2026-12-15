@@ -436,6 +436,25 @@ body.ret #age{display:none}
 .pfail[hidden]{display:none}
 .palmscan[data-kind="face"] .pguide{inset:12% 20%;width:60%;height:76%}
 @media (prefers-reduced-motion:reduce){.palmscan[data-state="scan"] .pline{animation:none;top:50%}}
+
+/* Front door: customer or business, then (customers only) the age group */
+.intro-step[hidden]{display:none}
+.intro-who{display:grid;gap:12px}
+.who{display:flex;flex-direction:column;gap:4px;align-items:flex-start;min-height:84px;padding:16px 18px;border-radius:var(--radius);text-align:left;font:inherit;border:3px solid #17102e;transition:transform .3s cubic-bezier(.34,1.56,.64,1)}
+.who b{font-size:1.3em;font-weight:800}.who span{font-size:.95em;font-weight:600}
+.who.cust{background:#17102e;color:#fff}.who.cust span{color:#e6e0f5}
+.who.biz{background:#fff;color:#17102e}.who.biz span{color:#4a4360}
+.who:hover{transform:scale(1.02)}.who:active{transform:scale(.97)}
+.introback{display:block;margin:14px auto 0;min-height:44px;padding:0 18px;border:0;background:none;color:#4a4360;font:inherit;font-weight:700;text-decoration:underline;text-underline-offset:3px}
+body.biz #age{display:none}
+.how{list-style:none;padding:0;margin:18px 0 6px;display:grid;gap:10px;counter-reset:h}
+.how li{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:var(--radius);background:var(--surface);border:2px solid var(--line);font-weight:700}
+.how li b{display:grid;place-items:center;flex:none;width:34px;height:34px;border-radius:50%;background:var(--accent);color:var(--on-accent)}
+.otherdoor{margin-top:6px;text-align:center}
+.otherdoor .link{min-height:44px;padding:0 10px;font:inherit;font-weight:700;color:var(--text);background:none;border:0;text-decoration:underline;text-underline-offset:3px}
+.benefits{list-style:none;padding:0;margin:16px 0;display:grid;gap:10px}
+.benefits li{padding:14px 16px;border-radius:var(--radius);background:var(--surface);border:2px solid var(--line)}
+.benefits b{display:block;font-weight:800}.benefits span{color:var(--muted);font-size:.92em}
 </style>
 </head>
 <body>
@@ -445,12 +464,22 @@ body.ret #age{display:none}
     <div class="intro-name">Pay With You</div>
   </div>
   <div class="intro-pick"><div>
-    <p class="intro-label">Age group</p>
-    <div class="intro-grid">
-      <button type="button" class="ip young" data-start="young">16-25</button>
-      <button type="button" class="ip mid" data-start="mid">26-40</button>
-      <button type="button" class="ip senior" data-start="senior">41+</button>
-      <button type="button" class="ip kids" data-start="kids">Kids</button>
+    <div class="intro-step" id="introWho">
+      <p class="intro-label">I'm here as</p>
+      <div class="intro-who">
+        <button type="button" class="who cust" data-who="customer"><b>A customer</b><span>Pay with your palm or face</span></button>
+        <button type="button" class="who biz" data-who="business"><b>A business</b><span>Let customers pay with a glance</span></button>
+      </div>
+    </div>
+    <div class="intro-step" id="introAge" hidden>
+      <p class="intro-label">Age group</p>
+      <div class="intro-grid">
+        <button type="button" class="ip young" data-start="young">16-25</button>
+        <button type="button" class="ip mid" data-start="mid">26-40</button>
+        <button type="button" class="ip senior" data-start="senior">41+</button>
+        <button type="button" class="ip kids" data-start="kids">Kids</button>
+      </div>
+      <button type="button" class="introback" id="introBack">← Back</button>
     </div>
   </div></div>
 </div>
@@ -534,8 +563,27 @@ $("#age").addEventListener("click", e => { const b = e.target.closest("button");
 /* Screens: later sections replace the placeholders below */
 const screens = {
   0: () => `<h1 tabindex="-1">Pay with you.</h1><p class="sub">No card. No phone. No problem.</p>
-            <div class="row"><button class="btn" data-go="1">Get started</button></div>`,
+            <ol class="how"><li><b>1</b>Link your bank</li><li><b>2</b>Register your palm or face</li><li><b>3</b>Pay with a glance</li></ol>
+            <div class="row"><button class="btn" data-go="1">Get started</button></div>
+            <p class="otherdoor"><button type="button" class="link" data-act="biz">Own a business? Open a company account</button></p>`,
+  /* Business front page. The company sign-up behind the button comes in the next step. */
+  20: () => `<h1 tabindex="-1">Let customers pay with a glance.</h1>
+            <p class="sub">A Pay With You company account lets your till take payments with a palm or face scan.</p>
+            <ul class="benefits">
+              <li><b>Take a payment in seconds</b><span>Enter the amount, the customer confirms with a scan.</span></li>
+              <li><b>No cards, no phones</b><span>The customer needs nothing in their hands.</span></li>
+              <li><b>Every sale in one place</b><span>See today's payments and totals on your dashboard.</span></li>
+            </ul>
+            <div class="row"><button class="btn" data-go="21">Create company account</button></div>
+            <p class="otherdoor"><button type="button" class="link" data-act="cust">Not a business? Go to customer sign-up</button></p>`,
+  21: () => `<h2 tabindex="-1">Company account</h2><p class="sub">Sign-up opens in the next step.</p>
+            <div class="row"><button class="btn ghost" data-go="20">Back</button></div>`,
 };
+stage.addEventListener("click", e => {
+  const a = e.target.closest("[data-act]")?.dataset.act;
+  if (a === "biz") { state.mode = "business"; document.body.classList.add("biz"); go(20); }
+  if (a === "cust") { state.mode = null; document.body.classList.remove("biz"); go(0); }
+});
 /* Section 2: sign up. Values stay in memory only; the password is never kept. */
 const AGE_LABEL = { young:"16-25", mid:"26-40", senior:"41+", kids:"Kids" };
 const MAILS = ["@gmail.com", "@hotmail.com", "@outlook.com", "@yahoo.com", "@icloud.com"];
@@ -937,7 +985,7 @@ stage.addEventListener("click", e => {
   if (a === "try" || a === "again") { if (state.balance == null) state.balance = 250; state.order = newOrder(); state.payStage = "scan"; state.balFrom = null; state.declineWhy = null; state.payFallback = false;
     const ks = Object.keys(state.enrolled || {}); state.payMethod = ks.length ? ks[Math.random() * ks.length | 0] : state.method; go(6); }
   if (a === "restart") {
-    profileStore.clear(); ["lock", "setup", "signedIn", "balFrom", "hideBal", "newTx", "recentOpen", "showAllTx", "pw", "login", "pass", "tx", "user", "bank", "bankStage", "otpCode", "balance", "prevBalance", "method", "printId", "all", "queue", "enrolled", "payMethod", "activated", "order", "payStage", "receipt", "celebrate", "palmTemplate", "faceTemplate", "palmFallback", "payFallback", "declineWhy"].forEach(k => delete state[k]);
+    profileStore.clear(); ["lock", "setup", "signedIn", "balFrom", "hideBal", "newTx", "recentOpen", "showAllTx", "pw", "login", "pass", "tx", "user", "bank", "bankStage", "otpCode", "balance", "prevBalance", "method", "printId", "all", "queue", "enrolled", "payMethod", "activated", "order", "payStage", "receipt", "celebrate", "palmTemplate", "faceTemplate", "palmFallback", "payFallback", "declineWhy", "mode"].forEach(k => delete state[k]);
     go(0);
   }
 });
@@ -1253,7 +1301,7 @@ function go(i){
   stage.innerHTML = `<section class="screen${back ? " back" : ""}">${(screens[i] || (() => placeholder(i)))()}</section>`;
   progress.classList.toggle("off", i === 0 || i > STEPS.length);
   [...progress.children].forEach((li, n) => { li.className = n + 1 < i ? "done" : n + 1 === i ? "now" : ""; });
-  $("#stepName").textContent = STEPS[i-1] || "";
+  $("#stepName").textContent = STEPS[i-1] ? `Step ${i} of ${STEPS.length} · ${STEPS[i-1]}` : "";
   stage.querySelector("h1,h2")?.focus({ preventScroll:true });
   afterRender[i]?.();
 }
@@ -1290,6 +1338,18 @@ if (saved) {
   if (reduced) { intro.classList.add("s-name"); showPick(); }
   else { setTimeout(() => intro.classList.add("s-name"), 2000); setTimeout(showPick, 3100); }
 }
+const introWho = $("#introWho"), introAge = $("#introAge");
+intro.addEventListener("click", e => {
+  const w = e.target.closest("[data-who]")?.dataset.who;
+  if (w === "customer") { introWho.hidden = true; introAge.hidden = false; introAge.querySelector(".ip").focus({ preventScroll: true }); }
+  if (w === "business") {
+    intro.style.pointerEvents = "none"; state.mode = "business"; setAge("mid"); document.body.classList.add("biz");   // a company has no age group: the calm theme
+    go(20); document.body.classList.add("on");
+    intro.style.transition = `opacity ${reduced ? 0 : 500}ms ease`; intro.style.opacity = 0;
+    setTimeout(() => { intro.remove(); document.documentElement.style.overflow = ""; }, reduced ? 30 : 550);
+  }
+  if (e.target.closest("#introBack")) { introAge.hidden = true; introWho.hidden = false; introWho.querySelector(".who").focus({ preventScroll: true }); }
+});
 intro.addEventListener("click", e => {
   const b = e.target.closest("[data-start]"); if (!b) return;
   intro.style.pointerEvents = "none";
