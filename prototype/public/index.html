@@ -416,6 +416,157 @@ body.ret #age{display:none}
 @keyframes shine{to{background-position:300% 0}}
 @keyframes bump{0%{transform:scaleY(.6)}60%{transform:scaleY(1.7)}100%{transform:scaleY(1)}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
+/* Palm scan screen */
+.palmwrap{display:flex;flex-direction:column;align-items:center;gap:12px;padding-block:8px}
+.palmscan{--ring:#fff;position:relative;width:min(92vw,340px,calc(52vh * var(--vr,.75)));aspect-ratio:var(--vr,.75);border-radius:28px;overflow:hidden;background:#05080c;isolation:isolate;box-shadow:0 0 0 3px var(--ring)}
+.palmscan[data-state="scan"]{--ring:var(--accent2)}.palmscan[data-state="ok"]{--ring:var(--accent3)}.palmscan[data-state="fail"]{--ring:var(--bad)}
+.palmscan video,.palmscan canvas{position:absolute;inset:0;width:100%;height:100%;transform:scaleX(-1);object-fit:fill}
+.palmscan .pguide{position:absolute;inset:14% 16%;width:68%;height:72%;fill:none;stroke:#fff;stroke-width:1.4;stroke-dasharray:3 4;opacity:.5;transition:opacity .3s}
+.palmscan[data-state="scan"] .pguide,.palmscan[data-state="ok"] .pguide{opacity:0}
+.pline{position:absolute;left:8%;right:8%;top:10%;height:3px;border-radius:3px;background:var(--accent2);box-shadow:0 0 14px var(--accent2);opacity:0}
+.palmscan[data-state="scan"] .pline{opacity:1;animation:palmsweep 1.3s ease-in-out infinite alternate}
+@keyframes palmsweep{to{top:88%}}
+.pc{position:absolute;width:26px;height:26px;border:0 solid var(--ring);transition:border-color .3s}
+.pc.a{left:12px;top:12px;border-width:3px 0 0 3px;border-top-left-radius:10px}.pc.b{right:12px;top:12px;border-width:3px 3px 0 0;border-top-right-radius:10px}
+.pc.c{left:12px;bottom:12px;border-width:0 0 3px 3px;border-bottom-left-radius:10px}.pc.d{right:12px;bottom:12px;border-width:0 3px 3px 0;border-bottom-right-radius:10px}
+/* the words sit at the TOP of the camera picture, next to the lens, so you can read them while looking at the camera */
+.ptop{position:absolute;left:10px;right:10px;top:10px;z-index:3;display:flex;flex-direction:column;gap:7px;transform:none}
+.phint{font-weight:800;font-size:1.1em;line-height:1.25;min-height:1.25em;text-align:center;color:#fff;background:rgba(5,8,12,.74);padding:9px 12px;border-radius:14px;text-shadow:0 1px 2px #000;backdrop-filter:blur(4px)}
+.palmscan[data-state="fail"] .phint{background:rgba(120,20,20,.82)}.palmscan[data-state="ok"] .phint{background:rgba(10,90,55,.85)}
+.pbar{height:7px;border-radius:99px;background:rgba(255,255,255,.28);overflow:hidden}
+.pbar i{display:block;height:100%;width:0;border-radius:99px;background:var(--accent);transition:width .12s linear}
+.pfail[hidden]{display:none}
+.palmscan[data-kind="face"] .pguide{inset:12% 20%;width:60%;height:76%}
+@media (prefers-reduced-motion:reduce){.palmscan[data-state="scan"] .pline{animation:none;top:50%}}
+
+/* Front door: customer or business, then (customers only) the age group */
+.intro-step[hidden]{display:none}
+.intro-who{display:grid;gap:12px}
+.who{display:flex;flex-direction:column;gap:4px;align-items:flex-start;min-height:84px;padding:16px 18px;border-radius:var(--radius);text-align:left;font:inherit;border:3px solid #17102e;transition:transform .3s cubic-bezier(.34,1.56,.64,1)}
+.who b{font-size:1.3em;font-weight:800}.who span{font-size:.95em;font-weight:600}
+.who.cust{background:#17102e;color:#fff}.who.cust span{color:#e6e0f5}
+.who.biz{background:#fff;color:#17102e}.who.biz span{color:#4a4360}
+.who:hover{transform:scale(1.02)}.who:active{transform:scale(.97)}
+.introback{display:block;margin:14px auto 0;min-height:44px;padding:0 18px;border:0;background:none;color:#4a4360;font:inherit;font-weight:700;text-decoration:underline;text-underline-offset:3px}
+body.biz #age{display:none}
+.how{list-style:none;padding:0;margin:18px 0 6px;display:grid;gap:10px;counter-reset:h}
+.how li{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:var(--radius);background:var(--surface);border:2px solid var(--line);font-weight:700}
+.how li b{display:grid;place-items:center;flex:none;width:34px;height:34px;border-radius:50%;background:var(--accent);color:var(--on-accent)}
+.otherdoor{margin-top:6px;text-align:center}
+.otherdoor .link{min-height:44px;padding:0 10px;font:inherit;font-weight:700;color:var(--text);background:none;border:0;text-decoration:underline;text-underline-offset:3px}
+.benefits{list-style:none;padding:0;margin:16px 0;display:grid;gap:10px}
+.benefits li{padding:14px 16px;border-radius:var(--radius);background:var(--surface);border:2px solid var(--line)}
+.benefits b{display:block;font-weight:800}.benefits span{color:var(--muted);font-size:.92em}
+
+/* ---------- Company interface: a calmer, denser, work-tool look. Everything here only applies inside body.biz. ---------- */
+body.biz{--font:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--radius:8px;--bg:#f3f5f9;--surface:#fff;--line:#d5dce7;--text:#0e1a2b;--muted:#516076;
+  --accent:#1d4ed8;--accent2:#2563eb;--accent3:#15803d;--on-accent:#fff;--btn-bg:#1d4ed8;--btn-h:44px;--fs:15px;--fw:400;--bad:#b3263d;--max:1120px;--gap:24px;--navy:#0f2a4a}
+body.biz .shapes{display:none}
+body.biz header{max-width:none;background:#fff;border-bottom:1px solid var(--line);padding:12px max(var(--gap),calc((100% - var(--max)) / 2 + var(--gap)))}
+body.biz #lockBtn,body.biz .progress,body.biz #stepName{display:none}
+body.biz .brand{display:flex;align-items:center;gap:10px;font-size:1.02em;font-weight:700;letter-spacing:-.01em}
+body.biz .brand::before{content:"";width:26px;height:26px;border-radius:7px;background:radial-gradient(circle at 50% 42%,#fff 0 3px,transparent 3.5px),linear-gradient(135deg,#1d4ed8,#0f2a4a)}
+body.biz .brand::after{content:"Business";font-size:.74em;font-weight:600;color:var(--muted);border:1px solid var(--line);padding:2px 8px;border-radius:6px}
+body.biz main{padding-block:28px 12px}
+body.biz h1{font-size:clamp(2rem,4.6vw,2.9rem);line-height:1.08;letter-spacing:-.03em;font-weight:700}
+body.biz h2{font-size:1.55rem;line-height:1.2;letter-spacing:-.02em;font-weight:700}
+body.biz .sub{font-size:1.02em;color:var(--muted)}
+body.biz .btn{padding:0 20px;font-weight:600;font-size:1em;border-radius:8px;flex:0 0 auto;transition:background .15s,border-color .15s}
+body.biz .btn:hover{background:#1e40af;transform:none}
+body.biz .btn.ghost{background:#fff;border:1px solid #b9c3d3;color:var(--text)}body.biz .btn.ghost:hover{background:#f3f5f9}
+body.biz form .row .btn:last-child{flex:1 1 auto}
+body.biz input{min-height:44px;padding:0 14px;border:1px solid #b2bccc;border-radius:8px;background:#fff}
+body.biz input::placeholder{color:#677489}
+body.biz input:focus{border-color:var(--accent2);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent2) 25%,transparent)}
+body.biz .field{gap:6px}body.biz .field>span{font-size:.88em;font-weight:600;color:var(--text)}
+body.biz form{gap:16px}
+body.biz .msg{text-align:left;font-size:.92em;min-height:1.3em}
+body.biz .otherdoor{text-align:left;margin:0}
+body.biz .otherdoor .link,body.biz .link{color:var(--accent);font-weight:600;text-decoration:none;min-height:44px;padding:0}
+body.biz .otherdoor .link:hover,body.biz .link:hover{text-decoration:underline}
+body.biz footer{padding-block:16px 24px;text-align:center}
+body.biz .demo{border-radius:6px;border-width:1px;background:transparent;font-weight:500;font-size:.86em}
+body.biz .card{border-width:1px;font-weight:600}
+.screen.bz{gap:28px}
+/* landing */
+.bz-hero{display:grid;grid-template-columns:1.1fr .9fr;gap:40px;align-items:center;padding-block:8px}
+.bz-hero .copy{display:flex;flex-direction:column;gap:18px;align-items:flex-start}
+.bz-eyebrow{font-size:.8em;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+.bz-cta{display:flex;gap:10px;flex-wrap:wrap;margin-top:6px}
+.bz-till{background:var(--navy);color:#fff;border-radius:16px;padding:22px;display:flex;flex-direction:column;gap:16px;box-shadow:0 18px 40px -18px rgba(15,42,74,.55)}
+.bz-till small{color:#a9bbd3;font-size:.8em;font-weight:600;letter-spacing:.04em;text-transform:uppercase}
+.bz-till .amt{font-size:2.4rem;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.bz-till .bz-scan{display:flex;align-items:center;gap:12px;padding:14px;border-radius:12px;background:rgba(255,255,255,.08);font-weight:600}
+.bz-till .bz-scan i{flex:none;width:34px;height:34px;border-radius:50%;border:2px solid #7fb0ff;display:grid;place-items:center}
+.bz-till .bz-scan i::after{content:"";width:10px;height:10px;border-radius:50%;background:#7fb0ff}
+.bz-till .bz-ok{display:flex;justify-content:space-between;font-size:.92em;color:#bfe9cf;font-weight:600;border-top:1px solid rgba(255,255,255,.14);padding-top:14px}
+.bz-features{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.bz-features>div{background:#fff;border:1px solid var(--line);border-radius:12px;padding:20px;display:flex;flex-direction:column;gap:8px}
+.bz-features svg{width:26px;height:26px;fill:none;stroke:var(--accent);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.bz-features b{font-weight:650;font-size:1.02em}.bz-features span{color:var(--muted);font-size:.93em}
+.bz-steps{display:grid;grid-template-columns:repeat(3,1fr);gap:0;border:1px solid var(--line);border-radius:12px;background:#fff;overflow:hidden;list-style:none;padding:0}
+.bz-steps li{padding:18px 20px;display:flex;gap:12px;align-items:flex-start;border-right:1px solid var(--line)}.bz-steps li:last-child{border-right:0}
+.bz-steps b{flex:none;width:26px;height:26px;border-radius:50%;background:#e6eeff;color:var(--accent);display:grid;place-items:center;font-size:.85em}
+.bz-steps span{font-weight:600}.bz-steps small{display:block;color:var(--muted);font-weight:400;margin-top:2px}
+/* sign-up / log-in: brand panel + form */
+.bz-auth{display:grid;grid-template-columns:.9fr 1.1fr;gap:0;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:#fff;min-height:520px}
+.bz-side{background:var(--navy);color:#fff;padding:36px;display:flex;flex-direction:column;gap:20px;justify-content:center}
+.bz-side .bz-side-h{color:#fff;font-size:1.7rem;font-weight:700;letter-spacing:-.02em;line-height:1.2}.bz-side p{color:#b8c8de}
+.bz-side ul{list-style:none;padding:0;display:grid;gap:14px}
+.bz-side li{display:flex;gap:12px;align-items:flex-start;color:#e4ecf8}
+.bz-side li::before{content:"";flex:none;width:20px;height:20px;margin-top:1px;border-radius:50%;background:#2f6fe4 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5.5 10.5l3 3 6-6.5' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/20px}
+.bz-form{padding:36px;display:flex;flex-direction:column;gap:20px;justify-content:center}
+.bz-form .sub{margin-top:-10px}
+.bz-solo{max-width:520px;margin-inline:auto;width:100%;background:#fff;border:1px solid var(--line);border-radius:16px;padding:36px;display:flex;flex-direction:column;gap:18px}
+.bz-solo .big{width:48px;height:48px;border-radius:12px;background:#e6eeff;display:grid;place-items:center}.bz-solo .big svg{width:26px;height:26px;stroke:var(--accent);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.bz-solo .center,.bz-solo h2{text-align:left}.bz-solo .row{justify-content:flex-start}
+.pw{position:relative;display:block}.pw input{padding-right:64px}
+.pw .peek{position:absolute;right:0;top:0;bottom:0;min-height:44px;min-width:56px;padding:0 12px;border:0;background:none;color:var(--accent);font-weight:600;font-size:.95em;border-radius:0 8px 8px 0}
+.pw .peek:hover{background:#eef3ff}
+.hintline{font-size:.82em;color:var(--muted);font-weight:400}
+/* dashboard */
+.bz-app{display:grid;grid-template-columns:220px 1fr;gap:28px;align-items:start}
+.bz-nav{display:flex;flex-direction:column;gap:4px;position:sticky;top:16px}
+.bz-nav .item{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 12px;border-radius:8px;border:0;background:none;text-align:left;font-weight:600;color:var(--text);width:100%}
+.bz-nav .item svg{flex:none;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.bz-nav .item[aria-current="page"]{background:#e6eeff;color:var(--accent)}
+.bz-nav .item[aria-disabled="true"]{color:var(--muted);cursor:default}
+.bz-nav .item em{margin-left:auto;font-style:normal;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;border:1px solid var(--line);border-radius:5px;padding:1px 6px;color:var(--muted);background:#fff}
+.bz-nav hr{border:0;border-top:1px solid var(--line);margin:8px 0}
+.bz-nav .item.out:hover{background:#fdecef;color:var(--bad)}
+.bz-main{display:flex;flex-direction:column;gap:20px;min-width:0}
+.bz-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
+body.biz .bz-head h1{font-size:clamp(1.4rem,2.6vw,1.8rem);line-height:1.2;letter-spacing:-.02em;overflow-wrap:anywhere}
+.bz-head .sub{margin-top:4px}
+#dashBody{display:flex;flex-direction:column;gap:14px}
+.badge{display:inline-flex;align-items:center;gap:6px;font-size:.82em;font-weight:650;padding:4px 10px;border-radius:999px;background:#e5f6ec;color:#116534;border:1px solid #bfe5cd}
+.badge::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.badge.off{background:#fdecef;color:#9b1c31;border-color:#f3c3cc}
+.bz-kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.bz-kpi{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:6px;padding:18px}
+.bz-kpi small{color:var(--muted);font-weight:600;font-size:.82em}.bz-kpi strong{font-size:1.65rem;letter-spacing:-.02em;font-weight:700;font-variant-numeric:tabular-nums}.bz-kpi span{color:var(--muted);font-weight:400;font-size:.85em}
+.bz-cols{display:grid;grid-template-columns:1.4fr 1fr;gap:14px;align-items:start}
+.bz-panel{background:#fff;border:1px solid var(--line);border-radius:12px;padding:20px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.bz-panel h3{font-size:1em;font-weight:650}
+.bz-empty{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:26px 18px;border:1px dashed #b9c3d3;border-radius:10px;background:#f8fafc;color:var(--muted)}
+.bz-empty b{color:var(--text);font-weight:650}
+.bz-dl{display:grid;gap:0;margin:0}.bz-dl div{display:flex;justify-content:space-between;gap:16px;padding:10px 0;border-bottom:1px solid #e8edf4}.bz-dl div:last-child{border-bottom:0}
+.bz-dl dt{color:var(--muted)}.bz-dl dd{margin:0;font-weight:600;text-align:right;overflow-wrap:anywhere}
+.bz-check{list-style:none;padding:0;display:grid;gap:10px}
+.bz-check li{display:flex;gap:10px;align-items:center}
+.bz-check i{flex:none;width:20px;height:20px;border-radius:50%;border:2px solid #b9c3d3;display:grid;place-items:center}
+.bz-check .done i{background:var(--accent3);border-color:var(--accent3)}
+.bz-check .done i::after{content:"";width:9px;height:5px;border-left:2px solid #fff;border-bottom:2px solid #fff;transform:rotate(-45deg) translate(1px,-1px)}
+.bz-check .soon{color:var(--muted)}
+@media (max-width:900px){
+  .bz-hero{grid-template-columns:1fr;gap:24px}.bz-features,.bz-steps{grid-template-columns:1fr}.bz-steps li{border-right:0;border-bottom:1px solid var(--line)}.bz-steps li:last-child{border-bottom:0}
+  .bz-auth{grid-template-columns:1fr;min-height:0}.bz-side{display:none}.bz-form,.bz-solo{padding:24px}
+  .bz-app{grid-template-columns:1fr;gap:16px}.bz-nav{position:static;flex-direction:row;overflow-x:auto;gap:4px;padding-bottom:4px;border-bottom:1px solid var(--line)}.bz-nav .item{width:auto;white-space:nowrap}.bz-nav hr,.bz-nav .item[aria-disabled="true"]{display:none}.bz-nav .item.out{margin-left:auto}
+  .bz-kpis{grid-template-columns:1fr}.bz-cols{grid-template-columns:1fr}
+}
+@media (max-width:520px){body.biz{--gap:16px}.bz-hero .copy .bz-cta .btn{flex:1 1 auto}}
+@media (prefers-reduced-motion:reduce){body.biz .btn{transition:none}}
 </style>
 </head>
 <body>
@@ -425,12 +576,22 @@ body.ret #age{display:none}
     <div class="intro-name">Pay With You</div>
   </div>
   <div class="intro-pick"><div>
-    <p class="intro-label">Age group</p>
-    <div class="intro-grid">
-      <button type="button" class="ip young" data-start="young">16-25</button>
-      <button type="button" class="ip mid" data-start="mid">26-40</button>
-      <button type="button" class="ip senior" data-start="senior">41+</button>
-      <button type="button" class="ip kids" data-start="kids">Kids</button>
+    <div class="intro-step" id="introWho">
+      <p class="intro-label">I'm here as</p>
+      <div class="intro-who">
+        <button type="button" class="who cust" data-who="customer"><b>A customer</b><span>Pay with your palm or face</span></button>
+        <button type="button" class="who biz" data-who="business"><b>A business</b><span>Let customers pay with a glance</span></button>
+      </div>
+    </div>
+    <div class="intro-step" id="introAge" hidden>
+      <p class="intro-label">Age group</p>
+      <div class="intro-grid">
+        <button type="button" class="ip young" data-start="young">16-25</button>
+        <button type="button" class="ip mid" data-start="mid">26-40</button>
+        <button type="button" class="ip senior" data-start="senior">41+</button>
+        <button type="button" class="ip kids" data-start="kids">Kids</button>
+      </div>
+      <button type="button" class="introback" id="introBack">← Back</button>
     </div>
   </div></div>
 </div>
@@ -514,8 +675,118 @@ $("#age").addEventListener("click", e => { const b = e.target.closest("button");
 /* Screens: later sections replace the placeholders below */
 const screens = {
   0: () => `<h1 tabindex="-1">Pay with you.</h1><p class="sub">No card. No phone. No problem.</p>
-            <div class="row"><button class="btn" data-go="1">Get started</button></div>`,
+            <ol class="how"><li><b>1</b>Link your bank</li><li><b>2</b>Register your palm or face</li><li><b>3</b>Pay with a glance</li></ol>
+            <div class="row"><button class="btn" data-go="1">Get started</button></div>
+            <p class="otherdoor"><button type="button" class="link" data-act="biz">Own a business? Open a company account</button></p>`,
+  /* Business front page. The company sign-up behind the button comes in the next step. */
+  20: () => `<div class="bz-hero"><div class="copy">
+              <span class="bz-eyebrow">Pay With You for business</span>
+              <h1 tabindex="-1">Let customers pay with a glance.</h1>
+              <p class="sub">A company account lets your till take payments with a palm or face scan. The customer confirms every payment themselves.</p>
+              <div class="bz-cta"><button class="btn" data-go="21">Create company account</button><button class="btn ghost" data-go="23">Log in</button></div>
+              <p class="otherdoor"><button type="button" class="link" data-act="cust">Not a business? Go to customer sign-up</button></p></div>
+              <div class="bz-till" aria-hidden="true"><small>Till preview</small><div class="amt">KWD 12.500</div>
+                <div class="bz-scan"><i></i>Customer confirms with a palm scan</div><div class="bz-ok"><span>Payment received</span><span>0.8 s</span></div></div></div>
+            <div class="bz-features">
+              <div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3L5 13h6l-1 8 8-10h-6l1-8z"/></svg><b>Take a payment in seconds</b><span>Enter the amount, the customer confirms with a scan.</span></div>
+              <div><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 10h18M4 4l16 16"/></svg><b>No cards, no phones</b><span>The customer needs nothing in their hands.</span></div>
+              <div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg><b>Every sale in one place</b><span>See payments and totals on your dashboard.</span></div></div>
+            <ol class="bz-steps"><li><b>1</b><span>Create your account<small>Company name, owner and work email</small></span></li><li><b>2</b><span>Confirm your email<small>One link, then you can log in</small></span></li><li><b>3</b><span>Start taking payments<small>Coming in the next release</small></span></li></ol>`,
+  21: () => `<div class="bz-auth"><aside class="bz-side"><span class="bz-eyebrow" style="color:#8fb4ff">Pay With You for business</span><p class="bz-side-h">Open your company account</p><p>It takes about a minute. You can add the till afterwards.</p>
+              <ul><li>Customers pay with a palm or face scan, nothing in their hands</li><li>Each payment is confirmed by the customer, not guessed</li><li>One dashboard for every sale</li></ul></aside>
+              <div class="bz-form"><div><h2 tabindex="-1">Create company account</h2></div><p class="sub">Tell us about your business.</p>
+              <form id="bizSignup" autocomplete="on">
+                <label class="field"><span>Company name</span><input name="company" required minlength="2" maxlength="80" placeholder="Your company" autocomplete="organization"></label>
+                <label class="field"><span>Your name</span><input name="owner" required minlength="2" maxlength="80" placeholder="Owner or manager" autocomplete="name"></label>
+                <label class="field"><span>Work email</span><input name="email" type="email" required placeholder="you@company.com" autocomplete="email" autocapitalize="off" spellcheck="false"></label>
+                <label class="field"><span>Password</span><span class="pw"><input name="password" type="password" required minlength="8" placeholder="8+ characters" autocomplete="new-password"><button type="button" class="peek" data-act="peek" aria-pressed="false">Show</button></span><small class="hintline">At least 8 characters.</small></label>
+                <label class="field"><span>Repeat password</span><span class="pw"><input name="again" type="password" required minlength="8" placeholder="Same password" autocomplete="new-password"><button type="button" class="peek" data-act="peek" aria-pressed="false">Show</button></span></label>
+                <p class="msg" id="bizMsg" role="alert"></p>
+                <div class="row"><button type="button" class="btn ghost" data-go="20">Back</button><button class="btn" type="submit">Create account</button></div>
+              </form>
+              <p class="otherdoor"><button type="button" class="link" data-go="23">Already have an account? Log in</button></p></div></div>`,
+  22: () => `<div class="bz-solo"><div class="big"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="M4 8l8 6 8-6"/></svg></div>
+            <h2 class="center" tabindex="-1">Check your email</h2>
+            <p class="sub center">We sent a link to <b>${esc(state.bizEmail || "your email")}</b>. Open it to confirm your account, then log in. No email? Look in spam.</p>
+            <div class="row"><button class="btn" data-go="23">Go to log in</button><button class="btn ghost" data-go="21">Back</button></div></div>`,
+  23: () => `<div class="bz-auth"><aside class="bz-side"><span class="bz-eyebrow" style="color:#8fb4ff">Pay With You for business</span><p class="bz-side-h">Welcome back</p><p>Log in to see your company's payments and details.</p>
+              <ul><li>Customers pay with a palm or face scan, nothing in their hands</li><li>Each payment is confirmed by the customer, not guessed</li><li>One dashboard for every sale</li></ul></aside>
+              <div class="bz-form"><h2 tabindex="-1">Company log in</h2>
+              <form id="bizLogin" autocomplete="on">
+                <label class="field"><span>Email</span><input id="bizEmailIn" name="email" type="email" required placeholder="you@company.com" autocomplete="email" autocapitalize="off" spellcheck="false" value="${esc(state.bizEmail || "")}"></label>
+                <label class="field"><span>Password</span><span class="pw"><input name="password" type="password" required placeholder="Your password" autocomplete="current-password"><button type="button" class="peek" data-act="peek" aria-pressed="false">Show</button></span></label>
+                <p class="msg" id="bizMsg" role="alert">${esc(state.bizNote || "")}</p>
+                <div class="row"><button type="button" class="btn ghost" data-go="20">Back</button><button class="btn" type="submit">Log in</button></div>
+              </form>
+              <p class="otherdoor"><button type="button" class="link" data-act="bizforgot">Forgot password?</button></p>
+              <p class="otherdoor"><button type="button" class="link" data-go="21">New company? Create an account</button></p></div></div>`,
+  24: () => `<div class="bz-app">
+              <nav class="bz-nav" aria-label="Company">
+                <button type="button" class="item" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg>Overview</button>
+                <button type="button" class="item" aria-disabled="true" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><circle cx="12" cy="12" r="3"/></svg>Take payment<em>Soon</em></button>
+                <button type="button" class="item" aria-disabled="true" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg>Sales<em>Soon</em></button>
+                <button type="button" class="item" aria-disabled="true" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>Settings<em>Soon</em></button>
+                <hr><button type="button" class="item out" data-act="bizout"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h4.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H14M10 16l-4-4 4-4M6 12h10"/></svg>Log out</button>
+              </nav>
+              <div class="bz-main"><div class="bz-head"><div><h1 tabindex="-1" id="dashTitle">Loading…</h1><p class="sub" id="dashSub">One moment</p></div><span id="dashBadge"></span></div>
+              <div id="dashBody"></div></div></div>`,
+  25: () => `<div class="bz-auth"><aside class="bz-side"><span class="bz-eyebrow" style="color:#8fb4ff">Pay With You for business</span><p class="bz-side-h">Set a new password</p><p>Choose something you have not used elsewhere.</p>
+              <ul><li>Customers pay with a palm or face scan, nothing in their hands</li><li>Each payment is confirmed by the customer, not guessed</li><li>One dashboard for every sale</li></ul></aside>
+              <div class="bz-form"><h2 tabindex="-1">Choose a new password</h2>
+              <form id="bizNewPw" autocomplete="on">
+                <label class="field"><span>New password</span><span class="pw"><input name="password" type="password" required minlength="8" placeholder="8+ characters" autocomplete="new-password"><button type="button" class="peek" data-act="peek" aria-pressed="false">Show</button></span><small class="hintline">At least 8 characters.</small></label>
+                <label class="field"><span>Repeat password</span><span class="pw"><input name="again" type="password" required minlength="8" placeholder="Same password" autocomplete="new-password"><button type="button" class="peek" data-act="peek" aria-pressed="false">Show</button></span></label>
+                <p class="msg" id="bizMsg" role="alert"></p>
+                <div class="row"><button class="btn" type="submit">Save password</button></div>
+              </form></div></div>`,
 };
+stage.addEventListener("click", e => {
+  const a = e.target.closest("[data-act]")?.dataset.act;
+  if (a === "biz") { state.mode = "business"; document.body.classList.add("biz"); go(20); }
+  if (a === "cust") { state.mode = null; document.body.classList.remove("biz"); go(0); }
+  if (a === "peek") { const i = e.target.closest(".pw")?.querySelector("input"); if (i) { const show = i.type === "password"; i.type = show ? "text" : "password"; e.target.textContent = show ? "Hide" : "Show"; e.target.setAttribute("aria-pressed", show); } }
+  if (a === "bizout") { M().then(m => m.signOut()).finally(() => { state.bizNote = "You are logged out."; go(20); }); }
+  if (a === "bizforgot") {
+    const em = $("#bizEmailIn")?.value.trim();
+    if (!em || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) { setMsg("Type your email above first, then tap Forgot password."); return; }
+    setMsg("Sending…", false);
+    M().then(m => m.resetPassword(em)).then(r => setMsg(r.ok ? "If that email has an account, we sent a link to reset the password." : r.error, !r.ok));
+  }
+});
+
+/* Company accounts (Supabase Auth, see merchantAuth.js). Loaded only when a company screen needs it. */
+const M = () => import("./merchantAuth.js");
+const setMsg = (t, bad = true) => { const m = $("#bizMsg"); if (m) { m.textContent = t; m.classList.toggle("bad", bad); } };
+stage.addEventListener("submit", async e => {
+  const id = e.target.id; if (!["bizSignup", "bizLogin", "bizNewPw"].includes(id)) return;
+  e.preventDefault();
+  const f = new FormData(e.target), btn = e.target.querySelector('[type="submit"]'), label = btn.textContent;
+  const lock = on => { btn.disabled = on; btn.innerHTML = on ? '<span class="spin"></span>Please wait' : esc(label); };
+  const email = (f.get("email") || "").trim(), pw = f.get("password") || "";
+  if (id !== "bizLogin" && pw !== f.get("again")) return setMsg("The two passwords are not the same.");
+  if (id !== "bizLogin" && pw.length < 8) return setMsg("Use a password with 8 or more characters.");
+  setMsg("", false); lock(true);
+  let r;
+  try {
+    const m = await M();
+    if (id === "bizSignup") {
+      const company = (f.get("company") || "").trim(), owner = (f.get("owner") || "").trim();
+      if (company.length < 2 || owner.length < 2) { lock(false); return setMsg("Please fill in the company name and your name."); }
+      r = await m.signUp({ company, owner, email, password: pw });
+      if (!e.target.isConnected) return;
+      if (r.ok) { state.bizEmail = email; return go(r.signedIn ? 24 : 22); }
+    } else if (id === "bizLogin") {
+      r = await m.signIn(email, pw);
+      if (!e.target.isConnected) return;
+      if (r.ok) { state.bizEmail = email; state.bizNote = ""; return go(24); }
+    } else {
+      r = await m.setNewPassword(pw);
+      if (!e.target.isConnected) return;
+      if (r.ok) return go(24);
+    }
+  } catch { r = { error: "Can't reach the server. Check your internet and try again." }; }
+  if (e.target.isConnected) { lock(false); setMsg(r.error || "Something went wrong. Please try again."); }
+});
 /* Section 2: sign up. Values stay in memory only; the password is never kept. */
 const AGE_LABEL = { young:"16-25", mid:"26-40", senior:"41+", kids:"Kids" };
 const MAILS = ["@gmail.com", "@hotmail.com", "@outlook.com", "@yahoo.com", "@icloud.com"];
@@ -553,6 +824,30 @@ stage.addEventListener("submit", e => {
 /* Section 3: bank link + bank code (all mocked, nothing real is asked or sent) */
 const BANKS = ["NBK","KFH","Gulf Bank","Boubyan","Burgan","CBK"];
 const afterRender = {};
+/* Company dashboard: the signed-in company's own details. The till and sales come in the next steps. */
+afterRender[24] = async () => {
+  const title = $("#dashTitle"); if (!title) return;
+  const me = await (await M()).current();
+  if (state.step !== 24) return;
+  if (!me) { state.bizNote = "Please log in."; return go(23); }
+  title.textContent = me.company; $("#dashSub").textContent = "Overview";
+  const on = me.status === "active";
+  $("#dashBadge").innerHTML = `<span class="badge${on ? "" : " off"}">${on ? "Active" : esc(me.status)}</span>`;
+  $("#dashBody").innerHTML = `<div class="bz-kpis">
+      <div class="card bz-kpi"><small>Today's sales</small><strong>KWD 0.000</strong><span>No payments yet</span></div>
+      <div class="card bz-kpi"><small>Payments</small><strong>0</strong><span>Since you joined</span></div>
+      <div class="card bz-kpi"><small>Average payment</small><strong>-</strong><span>Appears after your first sale</span></div></div>
+    <div class="bz-cols">
+      <section class="bz-panel"><h3>Recent payments</h3><div class="bz-empty"><b>No payments yet</b><span>When your till goes live, every payment will be listed here with the time and amount.</span></div></section>
+      <div style="display:flex;flex-direction:column;gap:14px;min-width:0">
+        <section class="bz-panel"><h3>Account</h3><dl class="bz-dl"><div><dt>Company</dt><dd>${esc(me.company)}</dd></div><div><dt>Owner</dt><dd>${esc(me.owner || "-")}</dd></div><div><dt>Login email</dt><dd>${esc(me.email)}</dd></div><div><dt>Status</dt><dd>${on ? "Active" : esc(me.status)}</dd></div></dl></section>
+        <section class="bz-panel"><h3>Set-up</h3><ul class="bz-check"><li class="done"><i></i>Create company account</li><li class="done"><i></i>Confirm email</li><li class="soon"><i></i>Take your first payment (soon)</li></ul></section></div></div>`;
+};
+/* Landing: a company that is already logged in on this device goes straight to its dashboard. */
+afterRender[20] = () => {
+  let has = false; try { has = Object.keys(localStorage).some(k => /^sb-.*-auth-token$/.test(k)); } catch {}
+  if (has) M().then(m => m.current()).then(me => { if (me && state.step === 20) go(24); });
+};
 const newCode = () => String(Math.floor(100000 + Math.random() * 900000));
 const kwd = n => "KWD " + n.toFixed(3);
 const slot = '<div class="slot"><span></span></div>';
@@ -643,7 +938,7 @@ screens[3] = () => `<h2 tabindex="-1">Choose one</h2>
   <div class="row"><button class="btn ghost" data-go="2">Back</button></div>`;
 
 const moreLeft = () => state.queue && Object.keys(state.enrolled || {}).length + (state.printId ? 0 : 1) < state.queue.length;
-screens[4] = () => `<h2 tabindex="-1">Scan ${METHODS[state.method || "face"].toLowerCase()}</h2>
+const scanLegacy = () => `<h2 tabindex="-1">Scan ${METHODS[state.method || "face"].toLowerCase()}</h2>
   ${state.queue?.length > 1 ? `<p class="sub">${state.queue.indexOf(state.method) + 1} / ${state.queue.length}</p>` : ""}
   <div class="scanwrap">
     <button type="button" class="scan" id="scan" aria-label="Press and hold to scan">
@@ -659,6 +954,28 @@ screens[4] = () => `<h2 tabindex="-1">Scan ${METHODS[state.method || "face"].toL
   </div>
   <div class="row"><button class="btn ghost" data-go="3">Change</button><button class="btn" id="next" ${moreLeft() ? 'data-act="nextm"' : 'data-go="5"'} disabled>${moreLeft() ? "Next" : "Continue"}</button></div>`;
 
+
+/* Palm and face scan screens: the camera finds your hand or face on this device (palmScan.js, faceScan.js) and measures its shape. */
+const REAL_SCAN = ["palm", "face"];
+const GUIDE = { palm: ICONS.palm, face: '<ellipse cx="32" cy="32" rx="17" ry="23"/>' };
+const scanBody = kind => `<div class="palmwrap">
+    <div class="palmscan" id="palmscan" data-kind="${kind}" data-state="load">
+      <video id="pcam" playsinline muted aria-hidden="true"></video>
+      <canvas id="pov" aria-hidden="true"></canvas>
+      <svg class="pguide" viewBox="0 0 64 64" aria-hidden="true">${GUIDE[kind]}</svg>
+      <i class="pline"></i><b class="pc a"></b><b class="pc b"></b><b class="pc c"></b><b class="pc d"></b>
+      <div class="ptop"><div class="phint" id="phint" role="status" aria-live="polite">Starting camera…</div><div class="pbar" aria-hidden="true"><i id="pfill"></i></div></div>
+    </div>
+    <div class="pid" id="pnote">${kind === "face" ? "Face tracking" : "Hand tracking"} runs on this device. No photos are saved.</div>
+    <div class="row pfail" id="pfail" hidden><button class="btn ghost" id="palmDemo" type="button">Use demo scan</button><button class="btn" id="palmRetry" type="button">Try again</button></div>
+  </div>`;
+const scanView = kind => `<h2 tabindex="-1">Scan ${kind}</h2>
+  ${state.queue?.length > 1 ? `<p class="sub">${state.queue.indexOf(state.method) + 1} / ${state.queue.length}</p>` : ""}
+  ${scanBody(kind)}
+  <div class="row"><button class="btn ghost" data-go="3">Change</button><button class="btn" id="next" ${moreLeft() ? 'data-act="nextm"' : 'data-go="5"'} disabled>${moreLeft() ? "Next" : "Continue"}</button></div>`;
+const payIsReal = () => REAL_SCAN.includes(state.payMethod) && state[state.payMethod + "Template"] && !state.payFallback;
+screens[4] = () => (REAL_SCAN.includes(state.method) && !state.palmFallback) ? scanView(state.method) : scanLegacy();
+
 stage.addEventListener("click", e => {
   const m = e.target.closest("[data-method]");
   const al = e.target.closest("#allBox");
@@ -666,14 +983,15 @@ stage.addEventListener("click", e => {
   if (m) {
     const k = m.dataset.method, all = Object.keys(METHODS);
     state.queue = state.all ? [k, ...all.filter(x => x !== k)] : [k];   // with "All 3" each method is enrolled in turn
-    state.enrolled = {}; state.method = k; state.printId = null; state.activated = false; go(4);
+    state.enrolled = {}; state.method = k; state.printId = null; state.activated = false; state.palmFallback = false; go(4);
   }
   if (e.target.closest('[data-act="nextm"]')) {
-    state.method = state.queue[Object.keys(state.enrolled).length]; state.printId = null; go(4);
+    state.method = state.queue[Object.keys(state.enrolled).length]; state.printId = null; state.palmFallback = false; go(4);
   }
 });
 
 afterRender[4] = () => {
+  if (REAL_SCAN.includes(state.method) && !state.palmFallback) return scanFlow(state.method, "enrol");
   const btn = $("#scan"); if (!btn) return;
   const bar = btn.querySelector(".bar"), status = $("#status"), pid = $("#pid"), next = $("#next");
   const note = $("#note"), camBtn = $("#camBtn"), video = $("#cam"), m = state.method || "face";
@@ -768,6 +1086,87 @@ stage.addEventListener("click", e => {
 });
 afterRender[5] = () => { if (state.celebrate) { state.celebrate = false; confetti(); } };
 
+
+/* ---- Scan flow (palm or face). Enrol: collect steady frames, look away, scan again to confirm.
+        Verify (paying): one scan, compared with the saved numbers. Nothing here stores or sends a picture. ---- */
+let palmStop = null;
+const HAND_LINES = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+async function scanFlow(kind, mode, hooks = {}) {
+  const box = $("#palmscan"), vid = $("#pcam"), cv = $("#pov"), hint = $("#phint"), fill = $("#pfill"), note = $("#pnote"), fail = $("#pfail"), next = $("#next");
+  if (!box) return;
+  const here = mode === "verify" ? 6 : 4, tplKey = kind + "Template";
+  const say = (t, st) => { hint.textContent = t; box.dataset.state = st; };
+  const done = (txt, id) => { box.dataset.state = "ok"; hint.textContent = txt; fill.style.width = "100%"; if (next) next.disabled = false; if (id) note.textContent = "ID " + id; };
+  $("#palmDemo").addEventListener("click", () => { if (mode === "verify") state.payFallback = true; else state.palmFallback = true; go(here); });
+  $("#palmRetry").addEventListener("click", () => go(here));
+  let alive = true, det = null, raf = 0, lastT = -1, phase = mode === "verify" ? "confirm" : "enrol", bads = 0, lostAt = 0, tries = 0, first = null, mod = null, ctx = null;
+  if (mode === "enrol" && state.printId) return done((await import(kind === "face" ? "./faceScan.js" : "./palmScan.js")).TEXT.saved, state.printId);   // came back to this step
+  const trail = [];
+  palmStop = () => { alive = false; cancelAnimationFrame(raf); try { det?.close?.(); } catch {} stopCam(); palmStop = null; };
+  const stuck = msg => { palmStop?.(); say(msg, "fail"); fail.hidden = false; };
+  say("Starting camera…", "load");
+  if (!(await startCam(vid))) return stuck("The camera is off. Allow the camera, or use the demo scan.");
+  box.style.setProperty("--vr", (vid.videoWidth / vid.videoHeight || 0.75).toFixed(4));
+  say(kind === "face" ? "Loading face AI…" : "Loading hand AI…", "load");
+  try { mod = await import(kind === "face" ? "./faceScan.js" : "./palmScan.js"); det = await mod.loadDetector(); }
+  catch { return stuck(`The ${kind} AI could not load. It needs the internet the first time.`); }
+  if (!alive || !box.isConnected) return palmStop?.();
+  let col = mod.createCollector(mode === "verify" ? (mod.CONFIRM_FRAMES || 16) : mod.NEED_FRAMES);
+  const setFill = p => { fill.style.width = Math.round(p * 100) + "%"; };
+  const draw = (lm, ok) => {
+    const dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+    if (cv.width !== W * dpr) { cv.width = W * dpr; cv.height = H * dpr; }
+    ctx ||= cv.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+    if (!lm) return;
+    ctx.strokeStyle = ctx.fillStyle = ok ? "#33f09a" : "#ffffff"; ctx.lineWidth = 2.5; ctx.lineCap = "round"; ctx.globalAlpha = ok ? 1 : .85;
+    if (kind === "palm") { ctx.beginPath(); for (const [a, b] of HAND_LINES) { ctx.moveTo(lm[a].x * W, lm[a].y * H); ctx.lineTo(lm[b].x * W, lm[b].y * H); } ctx.stroke(); }
+    const r = kind === "face" ? 1.4 : 3.2; ctx.globalAlpha = kind === "face" ? .7 : ctx.globalAlpha;
+    for (const p of lm) { ctx.beginPath(); ctx.arc(p.x * W, p.y * H, r, 0, 7); ctx.fill(); }
+  };
+  const retry = (what, why) => { note.textContent = `${what}. ${why}`; col = mod.createCollector(mode === "verify" ? (mod.CONFIRM_FRAMES || 16) : mod.NEED_FRAMES); setFill(0); bads = 0; };
+  const finish = t => {
+    if (mode === "verify") {   // paying: compare this scan with the one saved at sign-up
+      const c = mod.compare(state[tplKey].f, t), score = c.score;
+      if (c.ok) { palmStop?.(); draw(null); done("Recognised ✅"); note.textContent = c.text; navigator.vibrate?.(40); setTimeout(() => hooks.onMatch?.(score), 700); return; }
+      if (++tries >= 3) { palmStop?.(); hooks.onFail?.(score); return; }
+      say("Not recognised, try again", "fail"); retry(c.text, `Try ${tries + 1} of 3.`); return;
+    }
+    const c = mod.compare(first, t);
+    if (c.ok) {
+      const id = "PWY-" + [...crypto.getRandomValues(new Uint8Array(4))].map(n => n.toString(16).padStart(2, "0")).join("").toUpperCase();
+      state.printId = id; (state.enrolled ||= {})[kind] = id;
+      state[tplKey] = { v: mod.TEMPLATE_VERSION, f: first };   // numbers only; kept in memory (saving to the database comes next)
+      palmStop?.(); draw(null); done(mod.TEXT.saved, id); note.textContent = `${c.text} · ID ${id}`; navigator.vibrate?.(40);
+    } else {
+      say("Let's try again", "fail"); retry(c.text, "The two scans were too different."); phase = "enrol"; first = null;
+    }
+  };
+  const step = a => {
+    const now = performance.now();
+    if (phase === "lift") {   // wait until the person has left the picture, then scan again to confirm
+      if (a.why === "none") { lostAt ||= now; if (now - lostAt > 600) { phase = "confirm"; lostAt = 0; col = mod.createCollector(mod.CONFIRM_FRAMES || 16); say(mod.TEXT.again, "aim"); } }
+      else lostAt = 0;
+      return;
+    }
+    if (!a.ok) { if (++bads > 36) { col.reset(); setFill(0); } say(mod.HINTS[a.why], a.why === "none" ? "aim" : "adjust"); return; }
+    bads = 0; setFill(col.add(a.feat)); say(mode === "verify" ? "Hold still, verifying" : phase === "confirm" ? "Hold still, confirming" : mod.HINTS.good, "scan");
+    if (!col.done) return;
+    if (phase === "enrol") { first = col.template(); phase = "lift"; setFill(0); say(mod.TEXT.lift, "ok"); }
+    else finish(col.template());
+  };
+  const tick = () => {
+    if (!alive) return;
+    if (!box.isConnected) return palmStop?.();
+    raf = requestAnimationFrame(tick);
+    if (vid.readyState < 2 || vid.currentTime === lastT) return;
+    lastT = vid.currentTime;
+    let res; try { res = det.detect(vid, performance.now()); } catch { return; }
+    const a = mod.assess(res, vid.videoWidth, vid.videoHeight, trail, vid);
+    draw(res?.landmarks?.[0], a.ok); step(a);
+  };
+  say(mod.HINTS.none, "aim"); raf = requestAnimationFrame(tick);
+}
+
 /* Camera helpers: live preview only. Frames are never captured, stored or sent. */
 let camStream = null;
 async function startCam(video){
@@ -809,16 +1208,16 @@ const newOrder = () => {
 };
 stage.addEventListener("click", e => {
   const a = e.target.closest("[data-act]")?.dataset.act;
-  if (a === "try" || a === "again") { if (state.balance == null) state.balance = 250; state.order = newOrder(); state.payStage = "scan"; state.balFrom = null;
+  if (a === "try" || a === "again") { if (state.balance == null) state.balance = 250; state.order = newOrder(); state.payStage = "scan"; state.balFrom = null; state.declineWhy = null; state.payFallback = false;
     const ks = Object.keys(state.enrolled || {}); state.payMethod = ks.length ? ks[Math.random() * ks.length | 0] : state.method; go(6); }
   if (a === "restart") {
-    profileStore.clear(); ["lock", "setup", "signedIn", "balFrom", "hideBal", "newTx", "recentOpen", "showAllTx", "pw", "login", "pass", "tx", "user", "bank", "bankStage", "otpCode", "balance", "prevBalance", "method", "printId", "all", "queue", "enrolled", "payMethod", "activated", "order", "payStage", "receipt", "celebrate"].forEach(k => delete state[k]);
+    profileStore.clear(); ["lock", "setup", "signedIn", "balFrom", "hideBal", "newTx", "recentOpen", "showAllTx", "pw", "login", "pass", "tx", "user", "bank", "bankStage", "otpCode", "balance", "prevBalance", "method", "printId", "all", "queue", "enrolled", "payMethod", "activated", "order", "payStage", "receipt", "celebrate", "palmTemplate", "faceTemplate", "palmFallback", "payFallback", "declineWhy", "mode"].forEach(k => delete state[k]);
     go(0);
   }
 });
 screens[6] = () => {
   const o = state.order || (state.order = newOrder());
-  if (state.payStage === "declined") return `<h2 tabindex="-1">Declined</h2><p class="sub">${o.shop}, ${kwd(o.amount)}</p>
+  if (state.payStage === "declined") return `<h2 tabindex="-1">${state.declineWhy ? "Not recognised" : "Declined"}</h2><p class="sub">${state.declineWhy ? "Your " + state.payMethod + " did not match, so nothing was paid. " : ""}${o.shop}, ${kwd(o.amount)}</p>
     <div class="row">${state.signedIn ? '<button class="btn ghost" data-act="home">Done</button>' : '<button class="btn ghost" data-act="restart">Start over</button>'}<button class="btn" data-act="again">Try again</button></div>`;
   if (state.payStage === "paid") return `<div class="big"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M16 34l12 12 22-26"/></svg></div>
     <h2 class="center" tabindex="-1">Paid ✅</h2>
@@ -826,6 +1225,9 @@ screens[6] = () => {
     <div class="card"><span>${state.bank || "Bank"}</span><span id="bal">${kwd(state.prevBalance ?? state.balance)}</span></div>
     <p class="pid">Ref ${state.receipt}</p>
     <div class="row">${state.signedIn ? '<button class="btn ghost" data-act="home">Done</button>' : '<button class="btn ghost" data-act="restart">Start over</button>'}<button class="btn" data-act="again">Pay again</button></div>`;
+  if (payIsReal()) return `<h2 tabindex="-1">${kwd(o.amount)}</h2><p class="sub">${o.shop} · pay with your ${state.payMethod}</p>
+    ${scanBody(state.payMethod)}
+    <div class="row"><button class="btn ghost" data-go="${state.signedIn ? 10 : 5}">Cancel</button></div>`;
   return `<h2 tabindex="-1">${kwd(o.amount)}</h2><p class="sub">${o.shop}</p>
     <div class="scanwrap">
       <div class="scan hold auto" aria-hidden="true">
@@ -841,7 +1243,7 @@ afterRender[6] = () => {
   const o = state.order; if (!o) return;
   if (state.payStage === "scan") {
     const tok = state.payTok = {};
-    Promise.all([paymentService.pay({ ...o, bank: state.bank, method: state.payMethod || state.method }), new Promise(r => setTimeout(r, 2000))]).then(([res]) => {
+    const charge = minMs => Promise.all([paymentService.pay({ ...o, bank: state.bank, method: state.payMethod || state.method }), new Promise(r => setTimeout(r, minMs))]).then(([res]) => {
       if (state.payTok !== tok || state.step !== 6) return;   // cancelled or left the screen
       if (!res.ok) { state.payStage = "declined"; go(6); return; }
       state.prevBalance = state.balance; state.balance = Math.round((state.balance - res.amount) * 1000) / 1000;
@@ -849,6 +1251,9 @@ afterRender[6] = () => {
       (state.tx ||= []).unshift({ shop: o.shop, amount: res.amount, method: state.payMethod || state.method, ref: res.ref, t: Date.now() });
       persist(); go(6);
     });
+    /* Palm and face with a saved scan: scan live first and pay only on a match. Otherwise the demo animation. */
+    if (payIsReal()) scanFlow(state.payMethod, "verify", { onMatch: () => charge(0), onFail: () => { if (state.payTok !== tok || state.step !== 6) return; state.payStage = "declined"; state.declineWhy = true; go(6); } });
+    else charge(2000);
   } else if (state.payStage === "paid") {
     if (state.celebrate) { state.celebrate = false; confetti(); }
     const el = $("#bal"), from = state.prevBalance, to = state.balance, t0 = performance.now();
@@ -1113,6 +1518,7 @@ const placeholder = i => `<h2 tabindex="-1">${STEPS[i-1]}</h2><p class="sub">Com
 
 let keyHandler = null;
 function go(i){
+  palmStop?.();
   stopCam();   // the camera is only on during the scan step
   if (keyHandler) { removeEventListener("keydown", keyHandler); keyHandler = null; }
   const back = i < state.step; state.step = i;
@@ -1121,7 +1527,7 @@ function go(i){
   stage.innerHTML = `<section class="screen${back ? " back" : ""}">${(screens[i] || (() => placeholder(i)))()}</section>`;
   progress.classList.toggle("off", i === 0 || i > STEPS.length);
   [...progress.children].forEach((li, n) => { li.className = n + 1 < i ? "done" : n + 1 === i ? "now" : ""; });
-  $("#stepName").textContent = STEPS[i-1] || "";
+  $("#stepName").textContent = STEPS[i-1] ? `Step ${i} of ${STEPS.length} · ${STEPS[i-1]}` : "";
   stage.querySelector("h1,h2")?.focus({ preventScroll:true });
   afterRender[i]?.();
 }
@@ -1132,7 +1538,24 @@ const intro = $("#intro"), reduced = matchMedia("(prefers-reduced-motion:reduce)
 document.documentElement.style.overflow = "hidden";
 const saved = profileStore.load();
 const showPick = () => intro.classList.add("s-pick");
-if (saved) {
+const authLink = /access_token=|type=(recovery|signup|magiclink|invite)|error_code=/.test(location.hash + location.search);
+if (authLink) {
+  /* Opened from a Supabase email link (confirm email or reset password): straight to the company screens, no intro */
+  state.mode = "business"; setAge("mid"); document.body.classList.add("biz", "on");
+  intro.remove(); document.documentElement.style.overflow = "";
+  const raw = location.hash + location.search, expired = /error_code=|error=/.test(raw), isReset = /type=recovery/.test(raw);
+  go(24);   // shows "Loading…" while the link is checked
+  (async () => {
+    let recovery = isReset;
+    const m = await M(); await m.onAuthEvent(ev => { if (ev === "PASSWORD_RECOVERY") recovery = true; });
+    const me = await m.current();
+    history.replaceState(null, "", location.pathname);
+    if (expired) { state.bizNote = "That link has expired. Request a new one."; return go(23); }
+    if (recovery && me) return go(25);
+    if (me) return go(24);
+    state.bizNote = "Your email is confirmed. Please log in."; go(23);
+  })().catch(() => { state.bizNote = "Please log in."; go(23); });
+} else if (saved) {
   /* Returning user: their theme from the first frame, wave then name, tap to skip, then the lock screen */
   Object.assign(state, { user: { name: saved.name, email: saved.email || "", ageRange: AGE_LABEL[saved.age], linkedToParent: saved.age === "kids" }, bank: saved.bank, balance: saved.balance,
     method: saved.method, enrolled: saved.enrolled || {}, pw: saved.pw, login: saved.login, pass: saved.pass, tx: saved.tx || [], activated: true });
@@ -1158,6 +1581,18 @@ if (saved) {
   if (reduced) { intro.classList.add("s-name"); showPick(); }
   else { setTimeout(() => intro.classList.add("s-name"), 2000); setTimeout(showPick, 3100); }
 }
+const introWho = $("#introWho"), introAge = $("#introAge");
+intro.addEventListener("click", e => {
+  const w = e.target.closest("[data-who]")?.dataset.who;
+  if (w === "customer") { introWho.hidden = true; introAge.hidden = false; introAge.querySelector(".ip").focus({ preventScroll: true }); }
+  if (w === "business") {
+    intro.style.pointerEvents = "none"; state.mode = "business"; setAge("mid"); document.body.classList.add("biz");   // a company has no age group: the calm theme
+    go(20); document.body.classList.add("on");
+    intro.style.transition = `opacity ${reduced ? 0 : 500}ms ease`; intro.style.opacity = 0;
+    setTimeout(() => { intro.remove(); document.documentElement.style.overflow = ""; }, reduced ? 30 : 550);
+  }
+  if (e.target.closest("#introBack")) { introAge.hidden = true; introWho.hidden = false; introWho.querySelector(".who").focus({ preventScroll: true }); }
+});
 intro.addEventListener("click", e => {
   const b = e.target.closest("[data-start]"); if (!b) return;
   intro.style.pointerEvents = "none";
